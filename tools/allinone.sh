@@ -44,6 +44,13 @@ for m in $models; do
 	# ones (the C and C++ libraries) stay as they are
 	$NM -g --defined-only $out/$m.o | awk -v p="${m}__" 'NF >= 3 { print $3 " " p $3 }' > $out/$m.syms
 	$OBJCOPY --redefine-syms=$out/$m.syms $out/$m.o
+	# PE/COFF pairs the copies of an inline function by section name
+	# (.text$<symbol>), not by its symbol: those sections get the prefix too
+	if [ "$plat" = platform=win ]; then
+		${OBJDUMP:-objdump} -h $out/$m.o | awk '$2 ~ /\$/ { print $2 }' | sort -u |
+			awk -v p="${m}__" '{ i = index($0, "$"); print "--rename-section " $0 "=" substr($0, 1, i) p substr($0, i + 1) }' > $out/$m.secs
+		[ -s $out/$m.secs ] && $OBJCOPY @$out/$m.secs $out/$m.o
+	fi
 	# the machine's name as its Windows build shows it
 	flags=$(make -s -f Makefile.libretro MACHINE=$m $plat print-flags)
 	name=$(echo '#include "vm/vm.h"' | $CXX -E -dM -x c++ $flags - 2>/dev/null | sed -n 's/^#define DEVICE_NAME "\(.*\)"$/\1/p')
