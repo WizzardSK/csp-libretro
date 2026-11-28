@@ -35,6 +35,11 @@ else
    LDFLAGS += -shared -static-libstdc++ -Wl,--version-script=src/libretro/link.T -Wl,--no-undefined -Wl,-Bsymbolic
 endif
 
+# headers the Windows-only sources expect (io.h) on other hosts
+ifneq ($(platform),win)
+   COMPAT := -Isrc/libretro/compat
+endif
+
 # ClCompile entries of the project, minus the Windows frontend and the
 # debugger console (src/win32, src/debugger.cpp)
 PROJ_SOURCES := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*ClCompile Include="\.\.\\\([^"]*\)".*/\1/p' | tr '\\' '/' | grep -v '^src/win32/' | grep -v '^src/debugger\.cpp$$' | sort -u)
@@ -51,7 +56,7 @@ else
    OPT := -O2
 endif
 
-FLAGS    := $(OPT) $(fpic) -D_USE_LIBRETRO -D__LIBRETRO__ $(addprefix -D,$(PROJ_DEFINES)) -Isrc -Isrc/libretro \
+FLAGS    := $(OPT) $(fpic) -D_USE_LIBRETRO -D__LIBRETRO__ $(addprefix -D,$(PROJ_DEFINES)) -Isrc -Isrc/libretro $(COMPAT) \
             -fno-strict-aliasing -fwrapv -Wno-write-strings -Wno-narrowing -Wno-unused-result
 CFLAGS   += $(FLAGS)
 CXXFLAGS += $(FLAGS) -std=gnu++11 -fpermissive
