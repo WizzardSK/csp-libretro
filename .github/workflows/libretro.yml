@@ -36,3 +36,32 @@ jobs:
         with:
           name: csp_libretro-linux-${{ matrix.arch }}
           path: '*_libretro.so'
+
+  windows:
+    name: libretro cores (windows-x86_64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            mingw-w64-ucrt-x86_64-gcc
+      - name: Build
+        run: |
+          for m in ${{ inputs.machines || 'smc777' }}; do
+            make -k -f Makefile.libretro platform=win MACHINE=$m -j$(nproc) || exit 1
+          done
+      - name: Check
+        run: |
+          ls -l *_libretro.dll
+          for f in *_libretro.dll; do objdump -p $f | grep "DLL Name"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: csp_libretro-windows-x86_64
+          path: '*_libretro.dll'

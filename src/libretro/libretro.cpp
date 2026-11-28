@@ -379,9 +379,84 @@ void retro_run(void)
 	}
 }
 
-size_t retro_serialize_size(void)                       { return 0; }
-bool   retro_serialize(void *data, size_t size)         { return false; }
-bool   retro_unserialize(const void *data, size_t size) { return false; }
+// ----------------------------------------------------------------------------
+// savestates: the project's own state file (EMU::save_state), passed through a
+// file in the save directory, behind a 4-byte length
+// ----------------------------------------------------------------------------
+
+#ifdef USE_STATE
+static void state_path(char *out, size_t n)
+{
+	snprintf(out, n, "%s" PATH_SEP "csp_%s.tmp.sta", save_dir, CONFIG_NAME);
+}
+
+static long state_to_file()
+{
+	char p[_MAX_PATH];
+	state_path(p, sizeof(p));
+	emu->save_state(p);
+	FILE *f = fopen(p, "rb");
+	if(!f) return -1;
+	fseek(f, 0, SEEK_END);
+	long n = ftell(f);
+	fclose(f);
+	return n;
+}
+#endif
+
+size_t retro_serialize_size(void)
+{
+#ifdef USE_STATE
+	if(!emu) return 0;
+	long n = state_to_file();
+	// room for media that grow (a disk written to) between the size and the save
+	return n > 0 ? (size_t)n + 4 + 0x40000 : 0;
+#else
+	return 0;
+#endif
+}
+
+bool retro_serialize(void *data, size_t size)
+{
+#ifdef USE_STATE
+	if(!emu) return false;
+	long n = state_to_file();
+	if(n <= 0 || (size_t)n + 4 > size) return false;
+	char p[_MAX_PATH];
+	state_path(p, sizeof(p));
+	FILE *f = fopen(p, "rb");
+	if(!f) return false;
+	uint8_t *d = (uint8_t*)data;
+	d[0] = n & 0xff; d[1] = (n >> 8) & 0xff; d[2] = (n >> 16) & 0xff; d[3] = (n >> 24) & 0xff;
+	bool ok = fread(d + 4, 1, n, f) == (size_t)n;
+	fclose(f);
+	remove(p);
+	return ok;
+#else
+	return false;
+#endif
+}
+
+bool retro_unserialize(const void *data, size_t size)
+{
+#ifdef USE_STATE
+	if(!emu || size < 4) return false;
+	const uint8_t *d = (const uint8_t*)data;
+	size_t n = d[0] | (d[1] << 8) | (d[2] << 16) | ((size_t)d[3] << 24);
+	if(n == 0 || n + 4 > size) return false;
+	char p[_MAX_PATH];
+	state_path(p, sizeof(p));
+	FILE *f = fopen(p, "wb");
+	if(!f) return false;
+	bool ok = fwrite(d + 4, 1, n, f) == n;
+	fclose(f);
+	if(ok) emu->load_state(p);
+	remove(p);
+	return ok;
+#else
+	return false;
+#endif
+}
 void   retro_cheat_reset(void)                          { }
 void   retro_cheat_set(unsigned i, bool e, const char *c) { }
 bool   retro_load_game_special(unsigned t, const struct retro_game_info *g, size_t n) { return false; }
