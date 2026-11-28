@@ -813,7 +813,7 @@ int16_t DLL_PREFIX ExchangeEndianS16(uint16_t x);
 		#define _fgetts fgets
 	#endif
 	#ifndef _ftprintf
-		#define _ftprintf printf
+		#define _ftprintf fprintf
 	#endif
 	#ifndef _tfopen
 		#define _tfopen fopen

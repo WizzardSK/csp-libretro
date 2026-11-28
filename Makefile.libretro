@@ -37,7 +37,7 @@ endif
 
 # headers the Windows-only sources expect (io.h) on other hosts
 ifneq ($(platform),win)
-   COMPAT := -Isrc/libretro/compat
+   COMPAT := -Isrc/libretro/compat -include src/libretro/compat/compat.h
 endif
 
 # ClCompile entries of the project, minus the Windows frontend and the
