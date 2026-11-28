@@ -46,7 +46,7 @@ PROJ_SOURCES := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*ClCompile Include=
 # the machine's defines: the project's _XXX ones (not _WINDOWS/_DEBUG)
 PROJ_DEFINES := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*<PreprocessorDefinitions>\(.*\)<\/PreprocessorDefinitions>.*/\1/p' | tr ';' '\n' | grep '^_' | grep -v '^_WINDOWS$$' | grep -v '^_DEBUG$$' | sort -u)
 
-SOURCES := $(PROJ_SOURCES) src/libretro/osd.cpp src/libretro/libretro.cpp
+SOURCES := $(PROJ_SOURCES) src/libretro/osd.cpp src/libretro/libretro.cpp src/libretro/debugger.cpp
 OBJDIR  := obj/$(MACHINE)
 OBJECTS := $(addprefix $(OBJDIR)/,$(addsuffix .o,$(basename $(SOURCES))))
 

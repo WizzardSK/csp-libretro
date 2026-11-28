@@ -117,6 +117,11 @@ public:
 		lock_count = 0;
 	}
 	void sleep(uint32_t ms) {}
+#ifdef USE_DEBUGGER
+	void start_waiting_in_debugger() {}
+	void finish_waiting_in_debugger() {}
+	void process_waiting_in_debugger() {}
+#endif
 
 	// console (debugger): none in the core
 	void open_console(int width, int height, const _TCHAR* title) {}
