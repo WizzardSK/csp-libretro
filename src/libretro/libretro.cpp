@@ -12,6 +12,8 @@
 #include <string.h>
 #include <stdarg.h>
 #include <sys/stat.h>
+#include <string>
+#include <vector>
 
 #include "../emu.h"
 #include "../fileio.h"
@@ -201,10 +203,60 @@ static int tape_frames;
 
 static void update_tape_autostart()
 {
-	if(!tape_loaded || !tape_autostart || tape_frames > TAPE_COMMAND_FRAME) return;
+	if(!tape_loaded || !tape_autostart || tape_frames > TAPE_COMMAND_FRAME || !autotype_steps.empty()) return;
 	if(++tape_frames == TAPE_COMMAND_FRAME) {
 		char cmd[] = TAPE_COMMAND;
 		emu->set_auto_key_list(cmd, (int)strlen(cmd));
+		emu->start_auto_key();
+	}
+}
+#endif
+
+// ----------------------------------------------------------------------------
+// typed content: a text file <content>.autotype next to the content is typed
+// on the machine's keyboard, each line followed by Return. A line "@N" makes
+// the next text wait until frame N (the first waits until frame 180). Used
+// for disks and tapes that wait at a BASIC prompt; it replaces Tape Autostart.
+// ----------------------------------------------------------------------------
+
+#ifdef USE_AUTO_KEY
+struct autotype_step_t { int frame; std::string text; };
+static std::vector<autotype_step_t> autotype_steps;
+static size_t autotype_next;
+static int autotype_frames;
+
+static void read_autotype(const char *content)
+{
+	autotype_steps.clear();
+	autotype_next = 0;
+	autotype_frames = 0;
+	std::string path = std::string(content) + ".autotype";
+	FILE *f = fopen(path.c_str(), "rb");
+	if(!f) return;
+	int frame = 180;
+	char line[1024];
+	while(fgets(line, sizeof(line), f)) {
+		size_t n = strlen(line);
+		while(n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
+		if(line[0] == '@') {
+			frame = atoi(line + 1);
+			continue;
+		}
+		autotype_step_t st = { frame, std::string(line) + "\r" };
+		autotype_steps.push_back(st);
+	}
+	fclose(f);
+	log_msg(RETRO_LOG_INFO, "typing %u lines from %s\n", (unsigned)autotype_steps.size(), path.c_str());
+}
+
+static void update_autotype()
+{
+	if(autotype_next >= autotype_steps.size()) return;
+	autotype_frames++;
+	if(autotype_frames >= autotype_steps[autotype_next].frame && !emu->is_auto_key_running()) {
+		std::string &t = autotype_steps[autotype_next++].text;
+		std::vector<char> buf(t.begin(), t.end());
+		emu->set_auto_key_list(&buf[0], (int)buf.size());
 		emu->start_auto_key();
 	}
 }
@@ -758,6 +810,10 @@ bool retro_load_game(const struct retro_game_info *game)
 		}
 #endif
 	}
+#ifdef USE_AUTO_KEY
+	if(content_path[0]) read_autotype(content_path);
+	else autotype_steps.clear();
+#endif
 	log_msg(RETRO_LOG_INFO, "%s, ROMs from %s, %d Hz, %d samples per frame\n", DEVICE_NAME, libretro_app_path,
 	        libretro_sound_rate, libretro_sound_samples);
 	return true;
@@ -790,6 +846,9 @@ void retro_run(void)
 
 #ifdef TAPE_COMMAND
 	update_tape_autostart();
+#endif
+#ifdef USE_AUTO_KEY
+	update_autotype();
 #endif
 	emu->run();
 	emu->draw_screen();
