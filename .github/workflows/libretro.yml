@@ -1,27 +1,21 @@
-name: libretro cores
+name: libretro core
 
-# Every machine of vc++2017/ (one core each), in 8 shards per platform.
-# Dispatch with release=true to put them on the libretro-latest release.
+# csp_libretro: every machine of vc++2017/ in one core (tools/allinone.sh).
+# The machines are compiled in 8 shards per platform, then linked in one job.
+# Dispatch with release=true to put the cores on the libretro-latest release.
 on:
   push:
     branches: [libretro]
   workflow_dispatch:
     inputs:
-      machines:
-        description: 'machines (vc++2017 project names, space separated; empty = all)'
-        default: ''
       release:
         description: 'update the libretro-latest release'
         type: boolean
         default: false
 
-env:
-  # projects the source drop cannot build (files missing upstream)
-  SKIP: pc6001mk2 pc6001mk2sr pc6601 pc6601sr
-
 jobs:
-  build:
-    name: ${{ matrix.platform }} ${{ matrix.shard }}/8
+  objects:
+    name: objects ${{ matrix.platform }} ${{ matrix.shard }}/8
     strategy:
       fail-fast: false
       matrix:
@@ -51,52 +45,97 @@ jobs:
           install: >-
             make
             mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-binutils
       - name: Build
         run: |
           plat=; [ "${{ matrix.platform }}" = windows-x86_64 ] && plat=platform=win
-          list="${{ inputs.machines }}"
-          [ -z "$list" ] && list=$(ls vc++2017/*.vcxproj | xargs -n1 basename | sed 's/\.vcxproj$//')
-          i=0; failed=
-          for m in $list; do
-            case " $SKIP " in *" $m "*) continue;; esac
-            if [ $((i % 8)) -eq ${{ matrix.shard }} ]; then
-              make -f Makefile.libretro MACHINE=$m $plat -j$(nproc) > log.txt 2>&1 || { failed="$failed $m"; grep -E "error|undefined" log.txt | head -10; }
-              rm -rf obj
-            fi
+          i=0; list=
+          for p in vc++2017/*.vcxproj; do
+            [ $((i % 8)) -eq ${{ matrix.shard }} ] && list="$list $(basename $p .vcxproj)"
             i=$((i + 1))
           done
-          ls *_libretro.* 2>/dev/null | wc -l
-          [ -z "$failed" ] || { echo "failed:$failed"; exit 1; }
+          STAGE=objects tools/allinone.sh $plat $list
+          mv obj/allinone/models.h obj/allinone/models-${{ matrix.shard }}.h
       - uses: actions/upload-artifact@v4
         with:
-          name: csp_libretro-${{ matrix.platform }}-${{ matrix.shard }}
+          name: objects-${{ matrix.platform }}-${{ matrix.shard }}
           path: |
-            *_libretro.so
-            *_libretro.dll
+            obj/allinone/*.o
+            obj/allinone/models-*.h
+          retention-days: 2
+
+  link:
+    name: csp_libretro ${{ matrix.platform }}
+    needs: objects
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            runner: ubuntu-22.04
+            shell: bash
+          - platform: linux-aarch64
+            runner: ubuntu-22.04-arm
+            shell: bash
+          - platform: windows-x86_64
+            runner: windows-latest
+            shell: msys2 {0}
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.platform == 'windows-x86_64'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-binutils
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: objects-${{ matrix.platform }}-*
+          path: obj/allinone
+          merge-multiple: true
+      - name: Link
+        run: |
+          plat=; [ "${{ matrix.platform }}" = windows-x86_64 ] && plat=platform=win
+          cat obj/allinone/models-*.h > obj/allinone/models.h
+          STAGE=link tools/allinone.sh $plat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: csp_libretro-${{ matrix.platform }}
+          path: |
+            csp_libretro.so
+            csp_libretro.dll
 
   release:
     if: inputs.release
-    needs: build
+    needs: link
     runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: csp_libretro-*
           path: art
       - name: Zip per platform
         run: |
+          mkdir out
           for p in linux-x86_64 linux-aarch64 windows-x86_64; do
-            mkdir -p out/$p && cp art/csp_libretro-$p-*/* out/$p/
-            (cd out/$p && zip -q ../csp_libretro-$p.zip *)
+            (cd art/csp_libretro-$p && zip -q ../../out/csp_libretro-$p.zip *)
           done
-          ls -l out/*.zip
+          ls -l out
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete libretro-latest -R ${{ github.repository }} -y --cleanup-tag || true
           gh release create libretro-latest -R ${{ github.repository }} --target ${{ github.sha }} \
-            --title "Common Source Code Project libretro cores (latest)" --prerelease \
-            --notes "One core per machine, built from ${{ github.sha }}. ROMs go in system/csp/<machine>/ under the names the machine's Windows build uses (for example system/csp/smc777/SMCROM.DAT). See README-libretro.md." \
+            --title "Common Source Code Project libretro core (latest)" --prerelease \
+            --notes "csp_libretro: every machine of the project in one core, built from ${{ github.sha }}. Pick the machine in the core option Machine (it applies at the next start; per-directory or per-game core options keep one per folder or game). ROMs go in system/csp/<machine>/ under the names the machine's Windows build uses (for example system/csp/smc777/SMCROM.DAT). See README-libretro.md." \
             out/*.zip

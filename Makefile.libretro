@@ -97,4 +97,13 @@ $(OBJDIR)/%.o: %.c
 clean:
 	rm -rf $(OBJDIR) $(TARGET)
 
-.PHONY: all clean info
+# for tools/allinone.sh: this machine's objects without the core
+objects: $(OBJECTS)
+
+print-objects:
+	@echo $(OBJECTS)
+
+print-flags:
+	@echo $(FLAGS)
+
+.PHONY: all clean info objects print-objects print-flags
