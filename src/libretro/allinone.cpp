@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <ctype.h>
 
 #include "libretro.h"
 
@@ -88,7 +89,13 @@ struct var_t {
 };
 static std::vector<var_t> vars;
 static std::vector<std::string> machine_labels;	// per model, as the Machine option lists it
-static std::string machine_desc;
+// RetroArch takes at most 127 values per option, fewer than the machines:
+// the machine is picked in two steps, its maker (the first word of its
+// name) and then the machine among that maker's
+static std::vector<std::string> makers;		// sorted
+static std::vector<int> model_maker;		// per model, index into makers
+static std::vector<std::string> maker_keys, maker_descs;
+static std::string maker_desc;
 
 static std::string model_key(int m, const char *key)
 {
@@ -128,13 +135,28 @@ static bool RETRO_CALLCONV model_env(unsigned cmd, void *data)
 	}
 }
 
+static int chosen_maker()
+{
+	retro_variable v = { "csp_maker", NULL };
+	if(frontend_env(RETRO_ENVIRONMENT_GET_VARIABLE, &v) && v.value) {
+		for(size_t i = 0; i < makers.size(); i++) {
+			if(makers[i] == v.value) return i;
+		}
+	}
+	return 0;
+}
+
 static int chosen_model()
 {
-	retro_variable v = { "csp_machine", NULL };
+	int mk = chosen_maker();
+	retro_variable v = { maker_keys[mk].c_str(), NULL };
 	if(frontend_env(RETRO_ENVIRONMENT_GET_VARIABLE, &v) && v.value) {
 		for(int i = 0; i < num_models; i++) {
-			if(machine_labels[i] == v.value) return i;
+			if(model_maker[i] == mk && machine_labels[i] == v.value) return i;
 		}
+	}
+	for(int i = 0; i < num_models; i++) {
+		if(model_maker[i] == mk) return i;
 	}
 	return 0;
 }
@@ -146,6 +168,10 @@ static bool RETRO_CALLCONV update_display(void)
 	int m = chosen_model();
 	if(m == shown) return false;
 	shown = m;
+	for(size_t i = 0; i < maker_keys.size(); i++) {
+		retro_core_option_display d = { maker_keys[i].c_str(), (int)i == model_maker[m] };
+		frontend_env(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &d);
+	}
 	for(size_t i = 0; i < vars.size(); i++) {
 		retro_core_option_display d = { vars[i].key.c_str(), vars[i].model == m };
 		frontend_env(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &d);
@@ -180,18 +206,49 @@ void retro_set_environment(retro_environment_t cb)
 	collecting = false;
 	cur = -1;
 
-	// Machine, the list sorted by name
-	std::vector<int> order;
-	for(int i = 0; i < num_models; i++) order.push_back(i);
-	std::sort(order.begin(), order.end(), [](int a, int b) { return machine_labels[a] < machine_labels[b]; });
-	machine_desc = "Machine (restart); ";
-	for(size_t i = 0; i < order.size(); i++) {
-		if(i) machine_desc += "|";
-		machine_desc += machine_labels[order[i]];
+	// Manufacturer, then Machine among its machines, sorted by name
+	makers.clear();
+	model_maker.assign(num_models, 0);
+	for(int i = 0; i < num_models; i++) {
+		std::string mk = machine_labels[i].substr(0, machine_labels[i].find(' '));
+		if(std::find(makers.begin(), makers.end(), mk) == makers.end()) makers.push_back(mk);
+	}
+	std::sort(makers.begin(), makers.end());
+	for(int i = 0; i < num_models; i++) {
+		std::string mk = machine_labels[i].substr(0, machine_labels[i].find(' '));
+		model_maker[i] = std::find(makers.begin(), makers.end(), mk) - makers.begin();
+	}
+	maker_desc = "Manufacturer (restart); ";
+	maker_keys.clear();
+	maker_descs.clear();
+	for(size_t k = 0; k < makers.size(); k++) {
+		if(k) maker_desc += "|";
+		maker_desc += makers[k];
+		std::vector<std::string> names;
+		for(int i = 0; i < num_models; i++) {
+			if(model_maker[i] == (int)k) names.push_back(machine_labels[i]);
+		}
+		std::sort(names.begin(), names.end());
+		std::string key = "csp_machine_";
+		for(size_t c = 0; c < makers[k].size(); c++) {
+			char ch = makers[k][c];
+			key += isalnum((unsigned char)ch) ? (char)tolower((unsigned char)ch) : '_';
+		}
+		std::string desc = "Machine (restart); ";
+		for(size_t n = 0; n < names.size(); n++) {
+			if(n) desc += "|";
+			desc += names[n];
+		}
+		maker_keys.push_back(key);
+		maker_descs.push_back(desc);
 	}
 	std::vector<retro_variable> all;
-	retro_variable mv = { "csp_machine", machine_desc.c_str() };
+	retro_variable mv = { "csp_maker", maker_desc.c_str() };
 	all.push_back(mv);
+	for(size_t k = 0; k < makers.size(); k++) {
+		retro_variable v = { maker_keys[k].c_str(), maker_descs[k].c_str() };
+		all.push_back(v);
+	}
 	for(size_t i = 0; i < vars.size(); i++) {
 		retro_variable v = { vars[i].key.c_str(), vars[i].desc.c_str() };
 		all.push_back(v);

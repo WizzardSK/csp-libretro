@@ -355,8 +355,17 @@ static void build_core_options()
 				core_options.push_back(n);
 				o = &core_options.back();
 			}
-			o->values.push_back(std::make_pair(clean_label(m->label), m->value));
+			bool seen = false;
+			for(size_t j = 0; j < o->values.size(); j++) {
+				if(o->values[j].second == m->value) seen = true;
+			}
+			if(!seen) o->values.push_back(std::make_pair(clean_label(m->label), m->value));
 		} else if(switch_field(m->kind)) {
+			bool seen = false;
+			for(size_t i = 0; i < core_options.size(); i++) {
+				if(core_options[i].bit == m->value && !strcmp(core_options[i].kind, m->kind)) seen = true;
+			}
+			if(seen) continue;
 			core_option_t n;
 			n.kind = m->kind;
 			n.bit = m->value;
