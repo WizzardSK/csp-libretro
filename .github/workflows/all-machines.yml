@@ -23,7 +23,7 @@ jobs:
                 echo $m >> ok.txt
               else
                 echo $m >> failed.txt
-                echo "::group::$m"; grep -E "error|undefined reference" log_$m.txt | sort -u | head -15; echo "::endgroup::"
+                echo "::group::$m"; grep -E "error|undefined reference|No rule|Stop" log_$m.txt | sort -u | head -15; tail -3 log_$m.txt; echo "::endgroup::"
               fi
               rm -rf obj
             fi

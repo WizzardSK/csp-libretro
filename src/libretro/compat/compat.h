@@ -27,6 +27,9 @@ typedef unsigned char byte;
 #define _snprintf snprintf
 #endif
 typedef int SOCKET;
+#ifndef _isnan
+#define _isnan isnan
+#endif
 /* the np21 CPU cores' calling convention */
 #ifndef __fastcall
 #define __fastcall
