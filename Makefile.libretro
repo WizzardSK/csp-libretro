@@ -48,6 +48,11 @@ PROJ_SOURCES := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*ClCompile Include=
 # Windows/Visual C++ ones
 PROJ_DEFINES := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*<PreprocessorDefinitions>\(.*\)<\/PreprocessorDefinitions>.*/\1/p' | tr ';' '\n' | grep -v -E '^(WIN32|NDEBUG|_WINDOWS|_DEBUG|_CONSOLE|_USRDLL|%.*|)$$' | sort -u)
 
+# the machine's menu (src/res/<machine>.rc): boot modes, CPU, device and
+# sound types, DIP and option switches with their names, as core options
+PROJ_RC := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*ResourceCompile Include="\.\.\\\([^"]*\)".*/\1/p' | tr '\\' '/' | head -1)
+OPT_KINDS := BOOT_MODE\|CPU_TYPE\|DEVICE_TYPE\|DRIVE_TYPE\|KEYBOARD_TYPE\|MOUSE_TYPE\|JOYSTICK_TYPE\|SOUND_TYPE\|MONITOR_TYPE\|PRINTER_TYPE\|SERIAL_TYPE\|DIPSWITCH\|OPTION_SWITCH
+
 SOURCES := $(PROJ_SOURCES) src/libretro/osd.cpp src/libretro/libretro.cpp src/libretro/debugger.cpp
 OBJDIR  := obj/$(MACHINE)
 OBJECTS := $(addprefix $(OBJDIR)/,$(addsuffix .o,$(basename $(SOURCES))))
@@ -58,7 +63,7 @@ else
    OPT := -O2
 endif
 
-FLAGS    := $(OPT) $(fpic) -D_USE_LIBRETRO -D__LIBRETRO__ $(addprefix -D,$(PROJ_DEFINES)) -Isrc -Isrc/libretro $(COMPAT) \
+FLAGS    := $(OPT) $(fpic) -D_USE_LIBRETRO -D__LIBRETRO__ $(addprefix -D,$(PROJ_DEFINES)) -Isrc -Isrc/libretro -I$(OBJDIR) $(COMPAT) \
             -fno-strict-aliasing -fwrapv -Wno-write-strings -Wno-narrowing -Wno-unused-result
 CFLAGS   += $(FLAGS)
 CXXFLAGS += $(FLAGS) -std=gnu++11 -fpermissive
@@ -71,6 +76,14 @@ info:
 
 $(TARGET): $(OBJECTS)
 	$(CXX) -o $@ $(OBJECTS) $(LDFLAGS) -lm
+
+$(OBJDIR)/menu_options.h: $(PROJ_RC) Makefile.libretro
+	@mkdir -p $(dir $@)
+	{ echo '/* generated from $(PROJ_RC) by Makefile.libretro */'; \
+	  (iconv -f SHIFT_JIS -t UTF-8 $(PROJ_RC) 2>/dev/null || cat $(PROJ_RC)) | tr -d '\r' | grep -v GRAYED | \
+	  sed -n 's/.*MENUITEM[ \t]*"\([^"]*\)",\{0,1\}[ \t]*ID_VM_\($(OPT_KINDS)\)\([0-9][0-9]*\).*/{ "\2", \3, "\1" },/p'; } > $@
+
+$(OBJDIR)/src/libretro/libretro.o: $(OBJDIR)/menu_options.h
 
 $(OBJDIR)/%.o: %.cpp
 	@mkdir -p $(dir $@)

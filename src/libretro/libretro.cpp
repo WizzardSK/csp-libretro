@@ -234,6 +234,203 @@ static bool open_content(const char *path)
 	return false;
 }
 
+
+// ----------------------------------------------------------------------------
+// core options: the machine's menu (boot mode, CPU, device and sound types,
+// DIP and option switches), generated from its .rc file by Makefile.libretro
+// ----------------------------------------------------------------------------
+
+#include <string>
+#include <vector>
+
+struct menu_item_t {
+	const char *kind;
+	int value;
+	const char *label;
+};
+static const menu_item_t menu_items[] = {
+#include "menu_options.h"
+	{ NULL, 0, NULL }
+};
+
+// the config field behind a list kind, NULL when the machine has none
+static int* config_field(const char *kind)
+{
+#ifdef USE_BOOT_MODE
+	if(!strcmp(kind, "BOOT_MODE")) return &config.boot_mode;
+#endif
+#ifdef USE_CPU_TYPE
+	if(!strcmp(kind, "CPU_TYPE")) return &config.cpu_type;
+#endif
+#ifdef USE_DEVICE_TYPE
+	if(!strcmp(kind, "DEVICE_TYPE")) return &config.device_type;
+#endif
+#ifdef USE_DRIVE_TYPE
+	if(!strcmp(kind, "DRIVE_TYPE")) return &config.drive_type;
+#endif
+#ifdef USE_KEYBOARD_TYPE
+	if(!strcmp(kind, "KEYBOARD_TYPE")) return &config.keyboard_type;
+#endif
+#ifdef USE_MOUSE_TYPE
+	if(!strcmp(kind, "MOUSE_TYPE")) return &config.mouse_type;
+#endif
+#ifdef USE_JOYSTICK_TYPE
+	if(!strcmp(kind, "JOYSTICK_TYPE")) return &config.joystick_type;
+#endif
+#ifdef USE_SOUND_TYPE
+	if(!strcmp(kind, "SOUND_TYPE")) return &config.sound_type;
+#endif
+#ifdef USE_MONITOR_TYPE
+	if(!strcmp(kind, "MONITOR_TYPE")) return &config.monitor_type;
+#endif
+#ifdef USE_PRINTER_TYPE
+	if(!strcmp(kind, "PRINTER_TYPE")) return &config.printer_type;
+#endif
+#ifdef USE_SERIAL_TYPE
+	if(!strcmp(kind, "SERIAL_TYPE")) return &config.serial_type;
+#endif
+	return NULL;
+}
+
+// the bit field behind a switch kind
+static uint32_t* switch_field(const char *kind)
+{
+#ifdef USE_DIPSWITCH
+	if(!strcmp(kind, "DIPSWITCH")) return (uint32_t*)&config.dipswitch;
+#endif
+#ifdef USE_OPTION_SWITCH
+	if(!strcmp(kind, "OPTION_SWITCH")) return (uint32_t*)&config.option_switch;
+#endif
+	return NULL;
+}
+
+static const char* kind_title(const char *kind)
+{
+	static const char *const t[][2] = {
+		{ "BOOT_MODE", "Boot Mode" }, { "CPU_TYPE", "CPU" }, { "DEVICE_TYPE", "Device" },
+		{ "DRIVE_TYPE", "Drive" }, { "KEYBOARD_TYPE", "Keyboard" }, { "MOUSE_TYPE", "Mouse" },
+		{ "JOYSTICK_TYPE", "Joystick" }, { "SOUND_TYPE", "Sound" }, { "MONITOR_TYPE", "Display" },
+		{ "PRINTER_TYPE", "Printer" }, { "SERIAL_TYPE", "Serial" },
+	};
+	for(size_t i = 0; i < sizeof(t) / sizeof(t[0]); i++) {
+		if(!strcmp(kind, t[i][0])) return t[i][1];
+	}
+	return kind;
+}
+
+static std::string clean_label(const char *l)
+{
+	std::string r;
+	for(; *l; l++) {
+		if(*l == '&' || *l == '|' || *l == ';') continue;
+		if(*l == '\\' && l[1] == 't') break;
+		r += *l;
+	}
+	return r;
+}
+
+struct core_option_t {
+	std::string key, desc;
+	const char *kind;
+	int bit;			// switches: the bit, lists: -1
+	std::vector<std::pair<std::string, int> > values;	// label, value
+};
+static std::vector<core_option_t> core_options;
+
+static void build_core_options()
+{
+	core_options.clear();
+	for(const menu_item_t *m = menu_items; m->kind; m++) {
+		if(config_field(m->kind)) {
+			core_option_t *o = NULL;
+			for(size_t i = 0; i < core_options.size(); i++) {
+				if(core_options[i].kind == m->kind || !strcmp(core_options[i].kind, m->kind)) o = &core_options[i];
+			}
+			if(!o) {
+				core_option_t n;
+				n.kind = m->kind;
+				n.bit = -1;
+				n.key = std::string("csp_") + m->kind;
+				for(size_t i = 0; i < n.key.size(); i++) n.key[i] = tolower(n.key[i]);
+				core_options.push_back(n);
+				o = &core_options.back();
+			}
+			o->values.push_back(std::make_pair(clean_label(m->label), m->value));
+		} else if(switch_field(m->kind)) {
+			core_option_t n;
+			n.kind = m->kind;
+			n.bit = m->value;
+			char key[64];
+			snprintf(key, sizeof(key), "csp_%s_%d", !strcmp(m->kind, "DIPSWITCH") ? "dipswitch" : "option_switch", m->value);
+			n.key = key;
+			n.values.push_back(std::make_pair(clean_label(m->label), 1));
+			core_options.push_back(n);
+		}
+	}
+	// descriptions with the machine's default first
+	for(size_t i = 0; i < core_options.size(); i++) {
+		core_option_t &o = core_options[i];
+		if(o.bit < 0) {
+			int def = *config_field(o.kind);
+			o.desc = std::string(kind_title(o.kind)) + " (restart); ";
+			std::string rest;
+			for(size_t j = 0; j < o.values.size(); j++) {
+				if(o.values[j].second == def) o.desc += o.values[j].first;
+			}
+			for(size_t j = 0; j < o.values.size(); j++) {
+				if(o.values[j].second != def) rest += "|" + o.values[j].first;
+			}
+			if(o.desc.size() && o.desc[o.desc.size() - 1] == ' ') {
+				rest = rest.size() ? rest.substr(1) : rest;
+			}
+			o.desc += rest;
+		} else {
+			bool on = (*switch_field(o.kind) >> o.bit) & 1;
+			o.desc = o.values[0].first + " (restart); " + (on ? "enabled|disabled" : "disabled|enabled");
+		}
+	}
+}
+
+static void set_core_options()
+{
+	std::vector<retro_variable> vars;
+	for(size_t i = 0; i < core_options.size(); i++) {
+		retro_variable v = { core_options[i].key.c_str(), core_options[i].desc.c_str() };
+		vars.push_back(v);
+	}
+	retro_variable end = { NULL, NULL };
+	vars.push_back(end);
+	environ_cb(RETRO_ENVIRONMENT_SET_VARIABLES, &vars[0]);
+}
+
+// reads the options into config; true when one changed
+static bool apply_core_options()
+{
+	bool changed = false;
+	for(size_t i = 0; i < core_options.size(); i++) {
+		core_option_t &o = core_options[i];
+		retro_variable v = { o.key.c_str(), NULL };
+		if(!environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &v) || !v.value) continue;
+		if(o.bit < 0) {
+			for(size_t j = 0; j < o.values.size(); j++) {
+				if(o.values[j].first == v.value && *config_field(o.kind) != o.values[j].second) {
+					*config_field(o.kind) = o.values[j].second;
+					changed = true;
+				}
+			}
+		} else {
+			uint32_t *f = switch_field(o.kind);
+			uint32_t bit = 1u << o.bit;
+			uint32_t nv = !strcmp(v.value, "enabled") ? (*f | bit) : (*f & ~bit);
+			if(nv != *f) {
+				*f = nv;
+				changed = true;
+			}
+		}
+	}
+	return changed;
+}
+
 // ----------------------------------------------------------------------------
 // libretro API
 // ----------------------------------------------------------------------------
@@ -245,6 +442,11 @@ void retro_set_environment(retro_environment_t cb)
 	environ_cb = cb;
 	if(cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &logging)) log_cb = logging.log;
 	cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_game);
+
+	// the machine's defaults, as initialize_config() sets them
+	initialize_config();
+	build_core_options();
+	set_core_options();
 }
 
 void retro_set_video_refresh(retro_video_refresh_t cb)           { video_cb = cb; }
@@ -329,6 +531,7 @@ bool retro_load_game(const struct retro_game_info *game)
 {
 	initialize_config();
 	config.sound_strict_rendering = false;
+	apply_core_options();
 
 	emu = new EMU();
 	emu->reset();
@@ -360,6 +563,13 @@ void retro_reset(void)
 
 void retro_run(void)
 {
+	bool updated = false;
+	if(environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated) {
+		// the VM takes them on its next reset, as the Windows menu does
+		if(apply_core_options()) {
+			emu->update_config();
+		}
+	}
 	input_poll_cb();
 	handle_input();
 
