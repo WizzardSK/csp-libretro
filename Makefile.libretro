@@ -66,7 +66,7 @@ endif
 FLAGS    := $(OPT) $(fpic) -D_USE_LIBRETRO -D__LIBRETRO__ $(addprefix -D,$(PROJ_DEFINES)) -Isrc -Isrc/libretro -I$(OBJDIR) $(COMPAT) \
             -fno-strict-aliasing -fwrapv -Wno-write-strings -Wno-narrowing -Wno-unused-result
 CFLAGS   += $(FLAGS)
-CXXFLAGS += $(FLAGS) -std=gnu++11 -fpermissive
+CXXFLAGS += $(FLAGS) -std=gnu++11 -fpermissive -fno-operator-names
 
 all: $(TARGET)
 

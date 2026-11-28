@@ -13,6 +13,16 @@
 #endif
 #ifndef _WIN32
 typedef intptr_t LONG_PTR;
+/* Visual C++ sized integer types (np21) and Windows' byte (svi3x8) */
+#ifndef __int8
+#define __int8 char
+#define __int16 short
+#define __int32 int
+#define __int64 long long
+#endif
+#ifdef __cplusplus
+typedef unsigned char byte;
+#endif
 #ifndef MAX_PATH
 #define MAX_PATH 260
 #endif
