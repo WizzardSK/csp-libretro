@@ -197,13 +197,14 @@ static void handle_input()
 #endif
 #endif
 static bool tape_loaded;
+static bool have_autotype;		// <content>.autotype is typed instead (below)
 #ifdef TAPE_COMMAND
 static bool tape_autostart = true;
 static int tape_frames;
 
 static void update_tape_autostart()
 {
-	if(!tape_loaded || !tape_autostart || tape_frames > TAPE_COMMAND_FRAME || !autotype_steps.empty()) return;
+	if(!tape_loaded || !tape_autostart || tape_frames > TAPE_COMMAND_FRAME || have_autotype) return;
 	if(++tape_frames == TAPE_COMMAND_FRAME) {
 		char cmd[] = TAPE_COMMAND;
 		emu->set_auto_key_list(cmd, (int)strlen(cmd));
@@ -230,6 +231,7 @@ static void read_autotype(const char *content)
 	autotype_steps.clear();
 	autotype_next = 0;
 	autotype_frames = 0;
+	have_autotype = false;
 	std::string path = std::string(content) + ".autotype";
 	FILE *f = fopen(path.c_str(), "rb");
 	if(!f) return;
@@ -246,6 +248,7 @@ static void read_autotype(const char *content)
 		autotype_steps.push_back(st);
 	}
 	fclose(f);
+	have_autotype = !autotype_steps.empty();
 	log_msg(RETRO_LOG_INFO, "typing %u lines from %s\n", (unsigned)autotype_steps.size(), path.c_str());
 }
 
@@ -812,7 +815,7 @@ bool retro_load_game(const struct retro_game_info *game)
 	}
 #ifdef USE_AUTO_KEY
 	if(content_path[0]) read_autotype(content_path);
-	else autotype_steps.clear();
+	else { autotype_steps.clear(); have_autotype = false; }
 #endif
 	log_msg(RETRO_LOG_INFO, "%s, ROMs from %s, %d Hz, %d samples per frame\n", DEVICE_NAME, libretro_app_path,
 	        libretro_sound_rate, libretro_sound_samples);
