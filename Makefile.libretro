@@ -53,7 +53,8 @@ PROJ_DEFINES := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*<PreprocessorDefin
 PROJ_RC := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*ResourceCompile Include="\.\.\\\([^"]*\)".*/\1/p' | tr '\\' '/' | head -1)
 OPT_KINDS := BOOT_MODE\|CPU_TYPE\|DEVICE_TYPE\|DRIVE_TYPE\|KEYBOARD_TYPE\|MOUSE_TYPE\|JOYSTICK_TYPE\|SOUND_TYPE\|MONITOR_TYPE\|PRINTER_TYPE\|SERIAL_TYPE\|DIPSWITCH\|OPTION_SWITCH
 
-SOURCES := $(PROJ_SOURCES) src/libretro/osd.cpp src/libretro/libretro.cpp src/libretro/debugger.cpp
+# (a project may list a file the source no longer has: pc6001mk2's memory_draw.cpp)
+SOURCES := $(wildcard $(PROJ_SOURCES)) src/libretro/osd.cpp src/libretro/libretro.cpp src/libretro/debugger.cpp
 OBJDIR  := obj/$(MACHINE)
 OBJECTS := $(addprefix $(OBJDIR)/,$(addsuffix .o,$(basename $(SOURCES))))
 

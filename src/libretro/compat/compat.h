@@ -3,6 +3,7 @@
 #ifndef CSP_LIBRETRO_COMPAT_H
 #define CSP_LIBRETRO_COMPAT_H
 #include <limits.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <wchar.h>
 #include <wctype.h>
