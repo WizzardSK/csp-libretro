@@ -8,8 +8,8 @@
 	[ i/o ]
 */
 
-#ifndef _IO_H_
-#define _IO_H_
+#ifndef _X07_IO_H_
+#define _X07_IO_H_
 
 #include "../vm.h"
 #include "../../emu.h"

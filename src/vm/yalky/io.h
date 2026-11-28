@@ -7,8 +7,8 @@
 	[ i/o ]
 */
 
-#ifndef _IO_H_
-#define _IO_H_
+#ifndef _YALKY_IO_H_
+#define _YALKY_IO_H_
 
 #include "../vm.h"
 #include "../../emu.h"

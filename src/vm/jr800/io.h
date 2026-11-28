@@ -8,8 +8,8 @@
 	[ memory mapped i/o ]
 */
 
-#ifndef _IO_H_
-#define _IO_H_
+#ifndef _JR800_IO_H_
+#define _JR800_IO_H_
 
 #include "../vm.h"
 #include "../../emu.h"
