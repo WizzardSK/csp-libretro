@@ -715,6 +715,11 @@
 	#define BASE_BUBBLE_NUM		1
 #endif
 
+// the libretro core has no debugger console
+#if defined(_USE_LIBRETRO)
+#undef USE_DEBUGGER
+#endif
+
 #ifndef KEY_KEEP_FRAMES
 	#define KEY_KEEP_FRAMES 3
 #endif

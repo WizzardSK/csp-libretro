@@ -1,0 +1,38 @@
+name: libretro cores
+
+on:
+  push:
+    branches: [libretro]
+  workflow_dispatch:
+    inputs:
+      machines:
+        description: 'machines (vc++2017 project names, space separated)'
+        default: 'smc777'
+
+jobs:
+  linux:
+    name: libretro cores (linux-${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          for m in ${{ inputs.machines || 'smc777' }}; do
+            make -k -f Makefile.libretro MACHINE=$m -j$(nproc) || exit 1
+          done
+      - name: Check
+        run: |
+          ls -l *_libretro.so
+          for f in *_libretro.so; do readelf -d $f | grep NEEDED; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: csp_libretro-linux-${{ matrix.arch }}
+          path: '*_libretro.so'

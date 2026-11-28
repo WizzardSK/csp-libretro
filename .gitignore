@@ -1,0 +1,4 @@
+obj/
+*_libretro.so
+*_libretro.dll
+*_libretro.dylib

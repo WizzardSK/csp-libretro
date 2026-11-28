@@ -1016,7 +1016,11 @@ const _TCHAR *DLL_PREFIX get_application_path()
 	static bool initialized = false;
 	
 	if(!initialized) {
-#if defined(_WIN32) && !defined(_USE_QT)
+#if defined(_USE_LIBRETRO)
+		// the core's system/csp/<machine>/ (libretro.cpp)
+		extern _TCHAR libretro_app_path[_MAX_PATH];
+		my_tcscpy_s(app_path, _MAX_PATH, libretro_app_path);
+#elif defined(_WIN32) && !defined(_USE_QT)
 		_TCHAR tmp_path[_MAX_PATH], *ptr = NULL;
 		if(GetModuleFileName(NULL, tmp_path, _MAX_PATH) != 0 && GetFullPathName(tmp_path, _MAX_PATH, app_path, &ptr) != 0 && ptr != NULL) {
 			*ptr = _T('\0');

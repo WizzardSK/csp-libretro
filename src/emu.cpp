@@ -69,6 +69,14 @@ EMU::EMU()
 	sound_latency = config.sound_latency;
 	sound_rate = sound_frequency_table[config.sound_frequency];
 	sound_samples = (int)(sound_rate * sound_latency_table[config.sound_latency] + 0.5);
+#if defined(OSD_LIBRETRO)
+	// one frame of samples, at a rate of a whole number of them per frame (libretro.cpp)
+	{
+		extern int libretro_sound_rate, libretro_sound_samples;
+		sound_rate = libretro_sound_rate;
+		sound_samples = libretro_sound_samples;
+	}
+#endif
 	
 #ifdef USE_CPU_TYPE
 	cpu_type = config.cpu_type;
@@ -3204,6 +3212,14 @@ bool EMU::load_state_tmp(const _TCHAR* file_path)
 #endif
 					sound_rate = sound_frequency_table[config.sound_frequency];
 					sound_samples = (int)(sound_rate * sound_latency_table[config.sound_latency] + 0.5);
+#if defined(OSD_LIBRETRO)
+	// one frame of samples, at a rate of a whole number of them per frame (libretro.cpp)
+	{
+		extern int libretro_sound_rate, libretro_sound_samples;
+		sound_rate = libretro_sound_rate;
+		sound_samples = libretro_sound_samples;
+	}
+#endif
 					vm->initialize_sound(sound_rate, sound_samples);
 #ifdef USE_SOUND_VOLUME
 					for(int i = 0; i < USE_SOUND_VOLUME; i++) {

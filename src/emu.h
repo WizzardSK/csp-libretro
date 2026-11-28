@@ -29,7 +29,9 @@
 #include "config.h"
 #include "vm/vm.h"
 
-#if defined(_USE_QT)
+#if defined(_USE_LIBRETRO)
+#define OSD_LIBRETRO
+#elif defined(_USE_QT)
 #include <pthread.h>
 #define OSD_QT
 #elif defined(_USE_SDL)
@@ -44,7 +46,9 @@
 // OS dependent header files should be included in each osd.h
 // Please do not include them in emu.h
 
-#if defined(OSD_QT)
+#if defined(OSD_LIBRETRO)
+#include "libretro/osd.h"
+#elif defined(OSD_QT)
 #include "qt/osd.h"
 #elif defined(OSD_SDL)
 #include "sdl/osd.h"
