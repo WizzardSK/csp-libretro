@@ -23,6 +23,10 @@ typedef intptr_t LONG_PTR;
 #ifdef __cplusplus
 typedef unsigned char byte;
 #endif
+#ifndef _snprintf
+#define _snprintf snprintf
+#endif
+typedef int SOCKET;
 /* the np21 CPU cores' calling convention */
 #ifndef __fastcall
 #define __fastcall
