@@ -32,7 +32,14 @@ for m in $models; do
 	case "$skip" in *" $m "*) continue;; esac
 	make -s -f Makefile.libretro MACHINE=$m $plat objects -j$jobs
 	objs=$(make -s -f Makefile.libretro MACHINE=$m $plat print-objects)
-	$LD -r -o $out/$m.o $objs
+	# COMDAT groups (inline functions, templates) become plain sections: their
+	# group names are no symbols the renaming below reaches, and the final link
+	# would keep one machine's copy of a group for every machine
+	if [ "$plat" = platform=win ]; then
+		$LD -r -o $out/$m.o $objs
+	else
+		$LD -r --force-group-allocation -o $out/$m.o $objs
+	fi
 	# defined global and weak symbols get the machine's prefix; undefined
 	# ones (the C and C++ libraries) stay as they are
 	$NM -g --defined-only $out/$m.o | awk -v p="${m}__" 'NF >= 3 { print $3 " " p $3 }' > $out/$m.syms
