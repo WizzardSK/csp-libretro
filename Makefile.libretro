@@ -44,8 +44,9 @@ endif
 # ClCompile entries of the project, minus the Windows frontend and the
 # debugger console (src/win32, src/debugger.cpp)
 PROJ_SOURCES := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*ClCompile Include="\.\.\\\([^"]*\)".*/\1/p' | tr '\\' '/' | grep -v '^src/win32/' | grep -v '^src/debugger\.cpp$$' | sort -u)
-# the machine's defines: the project's _XXX ones (not _WINDOWS/_DEBUG)
-PROJ_DEFINES := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*<PreprocessorDefinitions>\(.*\)<\/PreprocessorDefinitions>.*/\1/p' | tr ';' '\n' | grep '^_' | grep -v '^_WINDOWS$$' | grep -v '^_DEBUG$$' | sort -u)
+# the machine's defines (_FMR50, HAS_I386, ...): the project's, without the
+# Windows/Visual C++ ones
+PROJ_DEFINES := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*<PreprocessorDefinitions>\(.*\)<\/PreprocessorDefinitions>.*/\1/p' | tr ';' '\n' | grep -v -E '^(WIN32|NDEBUG|_WINDOWS|_DEBUG|_CONSOLE|_USRDLL|%.*|)$$' | sort -u)
 
 SOURCES := $(PROJ_SOURCES) src/libretro/osd.cpp src/libretro/libretro.cpp src/libretro/debugger.cpp
 OBJDIR  := obj/$(MACHINE)
