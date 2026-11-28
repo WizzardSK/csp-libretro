@@ -2,6 +2,10 @@
 
 Takeda Toshiya's Common Source Code Project (CSP) emulates over a hundred Japanese and other computers and consoles, one emulator per machine. This branch builds all of them into one libretro core, `csp_libretro`: `src/libretro` takes the place of the Windows frontend (`src/win32`), everything under `src/vm` is the project's.
 
+It holds 128 of the project's 132 machines. PC-6001mkII, PC-6001mkIISR, PC-6601 and PC-6601SR are left out: Takeda removed their memory and screen code in the release of 2 May 2021 ("[PC6001] remove some codes from iP6 Plus"), as it came from iP6, which is based on fMSX, whose license forbids commercial use and is not compatible with the GPL. The original PC-6001 is in the core.
+
+Takeda's own documentation is in `readme.txt` (Japanese) and `history.txt`.
+
 Downloads: the [libretro-latest](https://github.com/WizzardSK/csp-libretro/releases/tag/libretro-latest) release (Linux x86_64 and aarch64, Windows x86_64).
 
 ## Using the core
@@ -13,6 +17,23 @@ Downloads: the [libretro-latest](https://github.com/WizzardSK/csp-libretro/relea
 - **Core options**: besides the machine, the chosen machine's own menu (boot mode, CPU, device, sound and display types, DIP and option switches), taken from its Windows menu when the core is built; they apply at the next restart. Only the chosen machine's options are shown.
 - **Savestates**: the project's own state files.
 
+## ROMs from MAME sets
+
+Sets that were put together from MAME's ROM sets and checked by running games (names in upper case, in `system/csp/<folder>/`):
+
+| folder | from MAME | files |
+|---|---|---|
+| fm7 | `fm7` | every file upper case, `boot_dos_a.rom` as `BOOT_DOS.ROM` (disks boot best as FM77AV, Boot Mode DOS; tapes need Boot Mode BASIC) |
+| fm77av | `fm77av` | every file upper case |
+| pc8801ma | `pc8801mk2sr` | `disk.rom`, `kanji1.rom`, `kanji2.rom`, `n88_1/2/3.rom` upper case; `mk2sr_n80.rom` as `N80.ROM`, `mk2sr_n88.rom` as `N88.ROM`, `mk2sr_n88_0.rom` as `N88_0.ROM` |
+| pc8001 | `pc8001` | `n80v110.rom` as `N80.ROM`, `disk.rom`, `font.rom` upper case |
+| mz700 | `mz700` | `1z-013a.rom` as `IPL.ROM`; `mz700fon.int` as `FONT.ROM` with the bits of every byte reversed (as it is, the text is mirrored) |
+| rx78 | `rx78` | `ipl.rom` as `IPL.ROM` |
+| phc25 | `phc25` | `phc25rom.0`, `.1` and `.2` joined as `BASIC.ROM`; `031_04a.ic6` as `FONT.ROM` |
+| scv | `scv` | `upd7801g.s01` as `BIOS.ROM` |
+| sc3000 | `sf7000` | `ipl.rom` as `SF7000.ROM` (only the SF-7000 disk unit needs it) |
+| smc777 | `smc777` | `smcrom.dat` as `SMCROM.DAT` |
+
 ## Building
 
     tools/allinone.sh [platform=win] [machines...]
@@ -23,25 +44,25 @@ builds `csp_libretro` from every machine (or the ones named) of `vc++2017/`. Eac
 
 | machine (vc++2017 project) | system/csp/... | ROM files |
 |---|---|---|
-| babbage2nd | babbage2nd | - |
+| babbage2nd | babbage2nd | MON.ROM |
 | bmjr | bmjr | BAS.ROM, BASIC.ROM, FONT.ROM, MON.ROM, MONITOR.ROM, PRINTER.ROM, PRT.ROM |
-| bubcom80 | bubcom80 | - |
+| bubcom80 | bubcom80 | BASIC.ROM, BOOT.ROM, IPL.ROM |
 | bx1 | bx1 | X-7101B.ROM |
 | cefucom21 | cefucom21 | FONT.ROM |
 | colecovision | colecovision | COLECO.ROM |
-| crc80 | crc80 | - |
+| crc80 | crc80 | EXT.ROM, MON.ROM, TTY.ROM |
 | ex80bs | ex80bs | FONT.ROM, FONT1.ROM, FONT2.ROM, LV1BASIC.ROM, LV2BASIC.ROM, MON.ROM, PROM1.ROM, PROM2.ROM |
-| familybasic | familybasic | - |
+| familybasic | familybasic | BACKUP.BIN |
 | fm16beta_i186 | fm16beta_i186 | ANK16.ROM, ANK8.ROM, CMOS.BIN, KANJI16.ROM, SUB.ROM, SUBSYS.ROM |
 | fm16beta_i286 | fm16beta_i286 | ANK16.ROM, ANK8.ROM, CMOS.BIN, KANJI16.ROM, SUB.ROM, SUBSYS.ROM |
-| fm16pi | fm16pi | - |
-| fm7 | fm7 | - |
-| fm77 | fm77 | - |
-| fm77av | fm77av | - |
-| fm77av40 | fm77av40 | - |
-| fm77av40ex | fm77av40ex | - |
-| fm77l4 | fm77l4 | - |
-| fm8 | fm8 | - |
+| fm16pi | fm16pi | BACKUP.BIN, CART.ROM, KANJI.ROM |
+| fm7 | fm7 | ANKCG16.ROM, BOOTBBL7.ROM, BOOT_1MB.ROM, BOOT_B12.ROM, BOOT_B128.ROM, BOOT_BAS.ROM, BOOT_BAS8.ROM, BOOT_BBL8.ROM, BOOT_DEBUG8.ROM, BOOT_DOS.ROM, BOOT_DOS8.ROM, BOOT_MMR.ROM, BOOT_SFD8.ROM, BOOT_SM11_14.ROM, BOOT_SM11_15.ROM, BOOT_TL11_11.ROM, BOOT_TL11_12.ROM, BOOT_WB11_12.ROM, DICROM.ROM, EXTSUB.ROM, FBASIC10.ROM, FBASIC30.ROM, FBASIC300.ROM, FBASIC301.ROM, FBASIC302.ROM, INITIATE.ROM, JSUBKANJI.ROM, JSUBMON.ROM, KANJI.ROM, KANJI1.ROM, KANJI2.ROM, SUBSYSCG.ROM, SUBSYSL4.ROM, SUBSYS_8.ROM, SUBSYS_A.ROM, SUBSYS_B.ROM, SUBSYS_C.ROM, USERDIC.DAT |
+| fm77 | fm77 | ANKCG16.ROM, BOOTBBL7.ROM, BOOT_1MB.ROM, BOOT_B12.ROM, BOOT_B128.ROM, BOOT_BAS.ROM, BOOT_BAS8.ROM, BOOT_BBL8.ROM, BOOT_DEBUG8.ROM, BOOT_DOS.ROM, BOOT_DOS8.ROM, BOOT_MMR.ROM, BOOT_SFD8.ROM, BOOT_SM11_14.ROM, BOOT_SM11_15.ROM, BOOT_TL11_11.ROM, BOOT_TL11_12.ROM, BOOT_WB11_12.ROM, DICROM.ROM, EXTSUB.ROM, FBASIC10.ROM, FBASIC30.ROM, FBASIC300.ROM, FBASIC301.ROM, FBASIC302.ROM, INITIATE.ROM, JSUBKANJI.ROM, JSUBMON.ROM, KANJI.ROM, KANJI1.ROM, KANJI2.ROM, SUBSYSCG.ROM, SUBSYSL4.ROM, SUBSYS_8.ROM, SUBSYS_A.ROM, SUBSYS_B.ROM, SUBSYS_C.ROM, USERDIC.DAT |
+| fm77av | fm77av | ANKCG16.ROM, BOOTBBL7.ROM, BOOT_1MB.ROM, BOOT_B12.ROM, BOOT_B128.ROM, BOOT_BAS.ROM, BOOT_BAS8.ROM, BOOT_BBL8.ROM, BOOT_DEBUG8.ROM, BOOT_DOS.ROM, BOOT_DOS8.ROM, BOOT_MMR.ROM, BOOT_SFD8.ROM, BOOT_SM11_14.ROM, BOOT_SM11_15.ROM, BOOT_TL11_11.ROM, BOOT_TL11_12.ROM, BOOT_WB11_12.ROM, DICROM.ROM, EXTSUB.ROM, FBASIC10.ROM, FBASIC30.ROM, FBASIC300.ROM, FBASIC301.ROM, FBASIC302.ROM, INITIATE.ROM, JSUBKANJI.ROM, JSUBMON.ROM, KANJI.ROM, KANJI1.ROM, KANJI2.ROM, SUBSYSCG.ROM, SUBSYSL4.ROM, SUBSYS_8.ROM, SUBSYS_A.ROM, SUBSYS_B.ROM, SUBSYS_C.ROM, USERDIC.DAT |
+| fm77av40 | fm77av40 | ANKCG16.ROM, BOOTBBL7.ROM, BOOT_1MB.ROM, BOOT_B12.ROM, BOOT_B128.ROM, BOOT_BAS.ROM, BOOT_BAS8.ROM, BOOT_BBL8.ROM, BOOT_DEBUG8.ROM, BOOT_DOS.ROM, BOOT_DOS8.ROM, BOOT_MMR.ROM, BOOT_SFD8.ROM, BOOT_SM11_14.ROM, BOOT_SM11_15.ROM, BOOT_TL11_11.ROM, BOOT_TL11_12.ROM, BOOT_WB11_12.ROM, DICROM.ROM, EXTSUB.ROM, FBASIC10.ROM, FBASIC30.ROM, FBASIC300.ROM, FBASIC301.ROM, FBASIC302.ROM, INITIATE.ROM, JSUBKANJI.ROM, JSUBMON.ROM, KANJI.ROM, KANJI1.ROM, KANJI2.ROM, SUBSYSCG.ROM, SUBSYSL4.ROM, SUBSYS_8.ROM, SUBSYS_A.ROM, SUBSYS_B.ROM, SUBSYS_C.ROM, USERDIC.DAT |
+| fm77av40ex | fm77av40ex | ANKCG16.ROM, BOOTBBL7.ROM, BOOT_1MB.ROM, BOOT_B12.ROM, BOOT_B128.ROM, BOOT_BAS.ROM, BOOT_BAS8.ROM, BOOT_BBL8.ROM, BOOT_DEBUG8.ROM, BOOT_DOS.ROM, BOOT_DOS8.ROM, BOOT_MMR.ROM, BOOT_SFD8.ROM, BOOT_SM11_14.ROM, BOOT_SM11_15.ROM, BOOT_TL11_11.ROM, BOOT_TL11_12.ROM, BOOT_WB11_12.ROM, DICROM.ROM, EXTSUB.ROM, FBASIC10.ROM, FBASIC30.ROM, FBASIC300.ROM, FBASIC301.ROM, FBASIC302.ROM, INITIATE.ROM, JSUBKANJI.ROM, JSUBMON.ROM, KANJI.ROM, KANJI1.ROM, KANJI2.ROM, SUBSYSCG.ROM, SUBSYSL4.ROM, SUBSYS_8.ROM, SUBSYS_A.ROM, SUBSYS_B.ROM, SUBSYS_C.ROM, USERDIC.DAT |
+| fm77l4 | fm77l4 | ANKCG16.ROM, BOOTBBL7.ROM, BOOT_1MB.ROM, BOOT_B12.ROM, BOOT_B128.ROM, BOOT_BAS.ROM, BOOT_BAS8.ROM, BOOT_BBL8.ROM, BOOT_DEBUG8.ROM, BOOT_DOS.ROM, BOOT_DOS8.ROM, BOOT_MMR.ROM, BOOT_SFD8.ROM, BOOT_SM11_14.ROM, BOOT_SM11_15.ROM, BOOT_TL11_11.ROM, BOOT_TL11_12.ROM, BOOT_WB11_12.ROM, DICROM.ROM, EXTSUB.ROM, FBASIC10.ROM, FBASIC30.ROM, FBASIC300.ROM, FBASIC301.ROM, FBASIC302.ROM, INITIATE.ROM, JSUBKANJI.ROM, JSUBMON.ROM, KANJI.ROM, KANJI1.ROM, KANJI2.ROM, SUBSYSCG.ROM, SUBSYSL4.ROM, SUBSYS_8.ROM, SUBSYS_A.ROM, SUBSYS_B.ROM, SUBSYS_C.ROM, USERDIC.DAT |
+| fm8 | fm8 | ANKCG16.ROM, BOOTBBL7.ROM, BOOT_1MB.ROM, BOOT_B12.ROM, BOOT_B128.ROM, BOOT_BAS.ROM, BOOT_BAS8.ROM, BOOT_BBL8.ROM, BOOT_DEBUG8.ROM, BOOT_DOS.ROM, BOOT_DOS8.ROM, BOOT_MMR.ROM, BOOT_SFD8.ROM, BOOT_SM11_14.ROM, BOOT_SM11_15.ROM, BOOT_TL11_11.ROM, BOOT_TL11_12.ROM, BOOT_WB11_12.ROM, DICROM.ROM, EXTSUB.ROM, FBASIC10.ROM, FBASIC30.ROM, FBASIC300.ROM, FBASIC301.ROM, FBASIC302.ROM, INITIATE.ROM, JSUBKANJI.ROM, JSUBMON.ROM, KANJI.ROM, KANJI1.ROM, KANJI2.ROM, SUBSYSCG.ROM, SUBSYSL4.ROM, SUBSYS_8.ROM, SUBSYS_A.ROM, SUBSYS_B.ROM, SUBSYS_C.ROM, USERDIC.DAT |
 | fmr30_i286 | fmr30_i286 | ANK16.ROM, ANK24.ROM, ANK8.ROM, CMOS.BIN, IPL.ROM, KANJI16.ROM, KANJI24.ROM, RTC.BIN |
 | fmr30_i86 | fmr30_i86 | ANK16.ROM, ANK24.ROM, ANK8.ROM, CMOS.BIN, IPL.ROM, KANJI16.ROM, KANJI24.ROM, RTC.BIN |
 | fmr50_i286 | fmr50_i286 | ANK16.ROM, ANK24.ROM, ANK8.ROM, CMOS.BIN, IPL.ROM, KANJI16.ROM, KANJI24.ROM |
@@ -53,7 +74,7 @@ builds `csp_libretro` from every machine (or the ones named) of `vc++2017/`. Eac
 | fp1100 | fp1100 | BASIC.ROM, ROMPACK.ROM, SUB1.ROM, SUB2.ROM, SUB3.ROM |
 | fp200 | fp200 | FONT.ROM, RAM.BIN |
 | fsa1 | fsa1 | BASIC.ROM, DISK.ROM, EXT.ROM, FMBIOS.ROM, KANJI.ROM, MSX2J.ROM, MSX2JEXT.ROM, MSX2P.ROM, MSXDOS2.ROM, MSXJ.ROM, PX7EXT.ROM |
-| fx9000p | fx9000p | - |
+| fx9000p | fx9000p | BASIC.ROM, OP1.ROM, RAM.BIN |
 | gamegear | gamegear | COLECO.ROM, SMS.ROM |
 | hc20 | hc20 | BACKUP.BIN, BASIC.ROM, DRAM.BIN, EXT.ROM |
 | hc40 | hc40 | BASIC.ROM, DRAM.BIN, EXT.ROM, EXTRAM.BIN, SYS.ROM, UTIL.ROM |
@@ -63,15 +84,15 @@ builds `csp_libretro` from every machine (or the ones named) of `vc++2017/`. Eac
 | j3100gt | j3100gt | BACKUP.BIN, EMS.BIN, FONT.ROM, IPL.ROM, KANJI.ROM |
 | j3100sl | j3100sl | BACKUP.BIN, EMS.BIN, FONT.ROM, IPL.ROM, KANJI.ROM |
 | jr100 | jr100 | BASIC.ROM, JR100.ROM |
-| jr800 | jr800 | - |
-| jx | jx | - |
-| m23 | m23 | - |
-| m5 | m5 | - |
-| m68 | m68 | - |
+| jr800 | jr800 | BASIC.ROM |
+| jx | jx | FONT.ROM, IPL.ROM, KANJI.ROM |
+| m23 | m23 | BOOT.ROM, FONT.ROM |
+| m5 | m5 | IPL.ROM |
+| m68 | m68 | BOOT.ROM, FONT.ROM |
 | map1010 | map1010 | BASIC.ROM, FONT.ROM |
 | mastersystem | mastersystem | COLECO.ROM, SMS.ROM |
-| micom_mahjong | micom_mahjong | - |
-| mp85 | mp85 | - |
+| micom_mahjong | micom_mahjong | CG.ROM, PRG.ROM |
+| mp85 | mp85 | EXT.ROM, MON.ROM |
 | msx1 | msx1 | BASIC.ROM, DISK.ROM, EXT.ROM, FMBIOS.ROM, KANJI.ROM, MSX2J.ROM, MSX2JEXT.ROM, MSX2P.ROM, MSXDOS2.ROM, MSXJ.ROM, PX7EXT.ROM |
 | msx2 | msx2 | BASIC.ROM, DISK.ROM, EXT.ROM, FMBIOS.ROM, KANJI.ROM, MSX2J.ROM, MSX2JEXT.ROM, MSX2P.ROM, MSXDOS2.ROM, MSXJ.ROM, PX7EXT.ROM |
 | msx2p | msx2p | BASIC.ROM, DISK.ROM, EXT.ROM, FMBIOS.ROM, KANJI.ROM, MSX2J.ROM, MSX2JEXT.ROM, MSX2P.ROM, MSXDOS2.ROM, MSXJ.ROM, PX7EXT.ROM |
@@ -97,7 +118,7 @@ builds `csp_libretro` from every machine (or the ones named) of `vc++2017/`. Eac
 | pasopia7 | pasopia7 | BASIC.ROM, BIOS.ROM, FONT.ROM, KANJI.ROM |
 | pasopia7lcd | pasopia7lcd | BASIC.ROM, BIOS.ROM, FONT.ROM, KANJI.ROM |
 | pc100 | pc100 | KANJI.ROM |
-| pc2001 | pc2001 | - |
+| pc2001 | pc2001 | 0000-0FFF.ROM, 2000-5FFF.ROM |
 | pc6001 | pc6001 | DISK.ROM |
 | pc8001 | pc8001 | 80SRCG.ROM, 80SR_4TH.ROM, CDBIOS.ROM, E8.ROM, HIRAFONT.ROM, JISYO.ROM, KANJI1.ROM, KANJI2.ROM, KANJI80R.ROM, N80.ROM, N80SR.ROM, N80_1.ROM, N80_2.ROM, N80_3.ROM, N88.ROM, N88_0.ROM, N88_1.ROM, N88_2.ROM, N88_3.ROM, PC-8801-16_I86.ROM, PC-8801-16_Z80.ROM, PC88.ROM |
 | pc8001mk2 | pc8001mk2 | 80SRCG.ROM, 80SR_4TH.ROM, CDBIOS.ROM, E8.ROM, HIRAFONT.ROM, JISYO.ROM, KANJI1.ROM, KANJI2.ROM, KANJI80R.ROM, N80.ROM, N80SR.ROM, N80_1.ROM, N80_2.ROM, N80_3.ROM, N88.ROM, N88_0.ROM, N88_1.ROM, N88_2.ROM, N88_3.ROM, PC-8801-16_I86.ROM, PC-8801-16_Z80.ROM, PC88.ROM |
@@ -124,7 +145,7 @@ builds `csp_libretro` from every machine (or the ones named) of `vc++2017/`. Eac
 | phc20 | phc20 | BASIC.ROM, FONT.ROM |
 | phc25 | phc25 | BASIC.ROM, FONT.ROM |
 | pv1000 | pv1000 | - |
-| pv2000 | pv2000 | - |
+| pv2000 | pv2000 | IPL.ROM |
 | px7 | px7 | BASIC.ROM, DISK.ROM, EXT.ROM, FMBIOS.ROM, KANJI.ROM, MSX2J.ROM, MSX2JEXT.ROM, MSX2P.ROM, MSXDOS2.ROM, MSXJ.ROM, PX7EXT.ROM |
 | pyuta | pyuta | BASIC.ROM, IPL.ROM |
 | qc10 | qc10 | CMOS.BIN, FONT.ROM, IPL.ROM, MFONT.ROM |
@@ -139,7 +160,7 @@ builds `csp_libretro` from every machine (or the ones named) of `vc++2017/`. Eac
 | t250 | t250 | BOOT.ROM |
 | tk80bs | tk80bs | BSMON.ROM, EXT.ROM, FONT.ROM, LV1BASIC.ROM, LV2BASIC.ROM, TK80.ROM |
 | tk85 | tk85 | BSMON.ROM, EXT.ROM, FONT.ROM, LV1BASIC.ROM, LV2BASIC.ROM, TK80.ROM |
-| trnjr | trnjr | - |
+| trnjr | trnjr | MON.ROM |
 | tvboy | tvboy | - |
 | x07 | x07 | FONT.ROM |
 | x1 | x1 | ANK16.ROM, ANK8.ROM, CZ8RB.ROM, EMM.BIN, EMM.ROM, IPL.ROM, KANJI.ROM |
@@ -148,6 +169,6 @@ builds `csp_libretro` from every machine (or the ones named) of `vc++2017/`. Eac
 | x1twin | x1twin | ANK16.ROM, ANK8.ROM, BACKUP.BIN, CZ8RB.ROM, EMM.BIN, EMM.ROM, IPL.ROM, KANJI.ROM |
 | yalky | yalky | FONT.ROM |
 | yis | yis | FONT.ROM |
-| ys6464a | ys6464a | - |
+| ys6464a | ys6464a | MON.ROM |
 | z80tvgame_i8255 | z80tvgame_i8255 | - |
 | z80tvgame_z80pio | z80tvgame_z80pio | - |

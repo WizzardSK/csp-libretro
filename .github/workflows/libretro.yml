@@ -137,5 +137,5 @@ jobs:
           gh release delete libretro-latest -R ${{ github.repository }} -y --cleanup-tag || true
           gh release create libretro-latest -R ${{ github.repository }} --target ${{ github.sha }} \
             --title "Common Source Code Project libretro core (latest)" --prerelease \
-            --notes "csp_libretro: every machine of the project in one core, built from ${{ github.sha }}. Pick the machine in the core option Machine (it applies at the next start; per-directory or per-game core options keep one per folder or game). ROMs go in system/csp/<machine>/ under the names the machine's Windows build uses (for example system/csp/smc777/SMCROM.DAT). See README-libretro.md." \
+            --notes "csp_libretro: every machine of the project in one core, built from ${{ github.sha }}. Pick the machine in the core option Machine (it applies at the next start; per-directory or per-game core options keep one per folder or game). ROMs go in system/csp/<machine>/ under the names the machine's Windows build uses (for example system/csp/smc777/SMCROM.DAT). See README.md." \
             out/*.zip
