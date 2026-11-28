@@ -180,6 +180,37 @@ static void handle_input()
 }
 
 // ----------------------------------------------------------------------------
+// tape autostart: what one types on the machine to load and start a tape
+// (core option Tape Autostart), typed through the VM's auto key once the
+// machine has reached its prompt
+// ----------------------------------------------------------------------------
+
+#if defined(USE_TAPE) && defined(USE_AUTO_KEY)
+#if defined(_MZ700) || defined(_MZ1500)
+#define TAPE_COMMAND "L\r"			// monitor 1Z-013A / 9Z-502M: load and run
+#define TAPE_COMMAND_FRAME 60
+#elif defined(_FM8) || defined(_FM7) || defined(_FMNEW7) || defined(_FM77_VARIANTS) || defined(_FM77AV_VARIANTS)
+#define TAPE_COMMAND "RUN\"\"\r"		// F-BASIC: load the first program and run it
+#define TAPE_COMMAND_FRAME 180
+#endif
+#endif
+static bool tape_loaded;
+#ifdef TAPE_COMMAND
+static bool tape_autostart = true;
+static int tape_frames;
+
+static void update_tape_autostart()
+{
+	if(!tape_loaded || !tape_autostart || tape_frames > TAPE_COMMAND_FRAME) return;
+	if(++tape_frames == TAPE_COMMAND_FRAME) {
+		char cmd[] = TAPE_COMMAND;
+		emu->set_auto_key_list(cmd, (int)strlen(cmd));
+		emu->start_auto_key();
+	}
+}
+#endif
+
+// ----------------------------------------------------------------------------
 // content: the medium is picked by the file's extension, as winmain.cpp does
 // ----------------------------------------------------------------------------
 
@@ -217,7 +248,7 @@ static bool open_content(const char *path)
 #if defined(USE_TAPE)
 	static const char *const tape[] = { ".wav", ".cas", ".p6", ".p6t", ".cmt", ".n80", ".t88", ".mzt", ".mzf", ".m12", ".mti",
 		".mtw", ".tap", ".t77", NULL };
-	if(ext_is(path, tape)) { emu->play_tape(0, path); return true; }
+	if(ext_is(path, tape)) { emu->play_tape(0, path); tape_loaded = true; return true; }
 #endif
 #if defined(USE_COMPACT_DISC)
 	static const char *const cd[] = { ".ccd", ".cue", NULL };
@@ -407,6 +438,10 @@ static void set_core_options()
 		retro_variable v = { core_options[i].key.c_str(), core_options[i].desc.c_str() };
 		vars.push_back(v);
 	}
+#ifdef TAPE_COMMAND
+	retro_variable ta = { "csp_tape_autostart", "Tape Autostart (restart); enabled|disabled" };
+	vars.push_back(ta);
+#endif
 	retro_variable end = { NULL, NULL };
 	vars.push_back(end);
 	environ_cb(RETRO_ENVIRONMENT_SET_VARIABLES, &vars[0]);
@@ -437,6 +472,12 @@ static bool apply_core_options()
 			}
 		}
 	}
+#ifdef TAPE_COMMAND
+	retro_variable ta = { "csp_tape_autostart", NULL };
+	if(environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &ta) && ta.value) {
+		tape_autostart = strcmp(ta.value, "disabled") != 0;
+	}
+#endif
 	return changed;
 }
 
@@ -676,6 +717,10 @@ bool retro_load_game(const struct retro_game_info *game)
 
 	emu = new EMU();
 	emu->reset();
+	tape_loaded = false;
+#ifdef TAPE_COMMAND
+	tape_frames = 0;
+#endif
 
 	content_path[0] = 0;
 	if(game && game->path && game->path[0]) {
@@ -743,6 +788,9 @@ void retro_run(void)
 	input_poll_cb();
 	handle_input();
 
+#ifdef TAPE_COMMAND
+	update_tape_autostart();
+#endif
 	emu->run();
 	emu->draw_screen();
 
