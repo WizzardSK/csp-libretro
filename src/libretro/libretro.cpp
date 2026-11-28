@@ -431,6 +431,138 @@ static bool apply_core_options()
 	return changed;
 }
 
+
+// ----------------------------------------------------------------------------
+// disk control: the floppies of an .m3u (or the one content floppy), swapped
+// in the first drive from RetroArch's Disc Control menu
+// ----------------------------------------------------------------------------
+
+#ifdef USE_FLOPPY_DISK
+static std::vector<std::string> disk_images;
+static unsigned disk_index;
+static bool disk_ejected;
+
+static bool is_floppy(const char *path)
+{
+	static const char *const fd[] = { ".d88", ".d8e", ".d77", ".1dd", ".td0", ".imd", ".dsk", ".nfd", ".fdi", ".hdm",
+		".hd5", ".hd4", ".hdb", ".dd9", ".dd6", ".tfd", ".xdf", ".2d", ".sf7", ".img", ".ima", ".vfd", NULL };
+	for(int i = 0; fd[i]; i++) {
+		if(check_file_extension(path, fd[i])) return true;
+	}
+	return false;
+}
+
+static void read_m3u(const char *path)
+{
+	disk_images.clear();
+	FILE *f = fopen(path, "r");
+	if(!f) return;
+	std::string dir(path);
+	size_t sl = dir.find_last_of("/\\");
+	dir = (sl == std::string::npos) ? "" : dir.substr(0, sl + 1);
+	char line[_MAX_PATH];
+	while(fgets(line, sizeof(line), f)) {
+		std::string l(line);
+		while(!l.empty() && (l[l.size() - 1] == '\n' || l[l.size() - 1] == '\r' || l[l.size() - 1] == ' ')) l.erase(l.size() - 1);
+		if(l.empty() || l[0] == '#') continue;
+		bool abs = l[0] == '/' || l[0] == '\\' || (l.size() > 1 && l[1] == ':');
+		disk_images.push_back(abs ? l : dir + l);
+	}
+	fclose(f);
+}
+
+static bool RETRO_CALLCONV set_eject_state(bool ejected)
+{
+	if(!emu || ejected == disk_ejected) return true;
+	if(ejected) {
+		emu->close_floppy_disk(0);
+	} else if(disk_index < disk_images.size()) {
+		emu->open_floppy_disk(0, disk_images[disk_index].c_str(), 0);
+	}
+	disk_ejected = ejected;
+	return true;
+}
+
+static bool RETRO_CALLCONV get_eject_state(void)
+{
+	return disk_ejected;
+}
+
+static unsigned RETRO_CALLCONV get_image_index(void)
+{
+	return disk_index;
+}
+
+static bool RETRO_CALLCONV set_image_index(unsigned index)
+{
+	if(!disk_ejected) return false;
+	disk_index = index;
+	return true;
+}
+
+static unsigned RETRO_CALLCONV get_num_images(void)
+{
+	return disk_images.size();
+}
+
+static bool RETRO_CALLCONV replace_image_index(unsigned index, const struct retro_game_info *info)
+{
+	if(index >= disk_images.size()) return false;
+	if(!info || !info->path) {
+		disk_images.erase(disk_images.begin() + index);
+		if(disk_index >= disk_images.size() && disk_index > 0) disk_index--;
+	} else {
+		disk_images[index] = info->path;
+	}
+	return true;
+}
+
+static bool RETRO_CALLCONV add_image_index(void)
+{
+	disk_images.push_back("");
+	return true;
+}
+
+static bool RETRO_CALLCONV set_initial_image(unsigned index, const char *path)
+{
+	return false;
+}
+
+static bool RETRO_CALLCONV get_image_path(unsigned index, char *path, size_t len)
+{
+	if(index >= disk_images.size() || disk_images[index].empty()) return false;
+	snprintf(path, len, "%s", disk_images[index].c_str());
+	return true;
+}
+
+static bool RETRO_CALLCONV get_image_label(unsigned index, char *label, size_t len)
+{
+	if(index >= disk_images.size() || disk_images[index].empty()) return false;
+	const std::string &p = disk_images[index];
+	size_t sl = p.find_last_of("/\\");
+	snprintf(label, len, "%s", (sl == std::string::npos ? p : p.substr(sl + 1)).c_str());
+	return true;
+}
+
+static void set_disk_control()
+{
+	static struct retro_disk_control_ext_callback ext = {
+		set_eject_state, get_eject_state, get_image_index, set_image_index, get_num_images,
+		replace_image_index, add_image_index, set_initial_image, get_image_path, get_image_label,
+	};
+	static struct retro_disk_control_callback basic = {
+		set_eject_state, get_eject_state, get_image_index, set_image_index, get_num_images,
+		replace_image_index, add_image_index,
+	};
+	unsigned version = 0;
+	if(environ_cb(RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION, &version) && version >= 1) {
+		environ_cb(RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE, &ext);
+	} else {
+		environ_cb(RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE, &basic);
+	}
+}
+#endif
+
 // ----------------------------------------------------------------------------
 // libretro API
 // ----------------------------------------------------------------------------
@@ -463,7 +595,7 @@ void retro_get_system_info(struct retro_system_info *info)
 	memset(info, 0, sizeof(*info));
 	info->library_name     = "CSP " DEVICE_NAME;
 	info->library_version  = "2026-01-01";
-	info->valid_extensions = "d88|d77|1dd|td0|imd|dsk|nfd|fdi|hdm|2d|img|ima|wav|cas|cmt|mzt|mzf|tap|t77|rom|bin|ram|hex|thd|nhd|hdi|hdd|ccd|cue|b77|bbl";
+	info->valid_extensions = "m3u|d88|d77|1dd|td0|imd|dsk|nfd|fdi|hdm|2d|img|ima|wav|cas|cmt|mzt|mzf|tap|t77|rom|bin|ram|hex|thd|nhd|hdi|hdd|ccd|cue|b77|bbl";
 	info->need_fullpath    = true;
 	info->block_extract    = false;
 }
@@ -539,9 +671,38 @@ bool retro_load_game(const struct retro_game_info *game)
 	content_path[0] = 0;
 	if(game && game->path && game->path[0]) {
 		snprintf(content_path, sizeof(content_path), "%s", game->path);
+#ifdef USE_FLOPPY_DISK
+		disk_images.clear();
+		disk_index = 0;
+		disk_ejected = false;
+		if(check_file_extension(content_path, ".m3u")) {
+			// the list's first disk in drive 1, its second in drive 2 when the
+			// machine has one (games that ask for disk B there)
+			read_m3u(content_path);
+			if(disk_images.empty()) {
+				log_msg(RETRO_LOG_ERROR, "%s lists no disk\n", content_path);
+				return false;
+			}
+			emu->open_floppy_disk(0, disk_images[0].c_str(), 0);
+#if USE_FLOPPY_DISK >= 2
+			if(disk_images.size() > 1) {
+				emu->open_floppy_disk(1, disk_images[1].c_str(), 0);
+			}
+#endif
+		} else {
+			if(is_floppy(content_path)) {
+				disk_images.push_back(content_path);
+			}
+			if(!open_content(content_path)) {
+				log_msg(RETRO_LOG_WARN, "no medium of this machine takes %s\n", content_path);
+			}
+		}
+		set_disk_control();
+#else
 		if(!open_content(content_path)) {
 			log_msg(RETRO_LOG_WARN, "no medium of this machine takes %s\n", content_path);
 		}
+#endif
 	}
 	log_msg(RETRO_LOG_INFO, "%s, ROMs from %s, %d Hz, %d samples per frame\n", DEVICE_NAME, libretro_app_path,
 	        libretro_sound_rate, libretro_sound_samples);

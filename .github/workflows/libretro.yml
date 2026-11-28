@@ -1,51 +1,50 @@
 name: libretro cores
 
+# Every machine of vc++2017/ (one core each), in 8 shards per platform.
+# Dispatch with release=true to put them on the libretro-latest release.
 on:
   push:
     branches: [libretro]
   workflow_dispatch:
     inputs:
       machines:
-        description: 'machines (vc++2017 project names, space separated)'
-        default: 'smc777'
+        description: 'machines (vc++2017 project names, space separated; empty = all)'
+        default: ''
+      release:
+        description: 'update the libretro-latest release'
+        type: boolean
+        default: false
+
+env:
+  # projects the source drop cannot build (files missing upstream)
+  SKIP: pc6001mk2 pc6001mk2sr pc6601 pc6601sr
 
 jobs:
-  linux:
-    name: libretro cores (linux-${{ matrix.arch }})
+  build:
+    name: ${{ matrix.platform }} ${{ matrix.shard }}/8
     strategy:
       fail-fast: false
       matrix:
+        platform: [linux-x86_64, linux-aarch64, windows-x86_64]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
         include:
-          - arch: x86_64
+          - platform: linux-x86_64
             runner: ubuntu-22.04
-          - arch: aarch64
+            shell: bash
+          - platform: linux-aarch64
             runner: ubuntu-22.04-arm
+            shell: bash
+          - platform: windows-x86_64
+            runner: windows-latest
+            shell: msys2 {0}
     runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        run: |
-          for m in ${{ inputs.machines || 'smc777' }}; do
-            make -k -f Makefile.libretro MACHINE=$m -j$(nproc) || exit 1
-          done
-      - name: Check
-        run: |
-          ls -l *_libretro.so
-          for f in *_libretro.so; do readelf -d $f | grep NEEDED; done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: csp_libretro-linux-${{ matrix.arch }}
-          path: '*_libretro.so'
-
-  windows:
-    name: libretro cores (windows-x86_64)
-    runs-on: windows-latest
     defaults:
       run:
-        shell: msys2 {0}
+        shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v4
-      - uses: msys2/setup-msys2@v2
+      - if: matrix.platform == 'windows-x86_64'
+        uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
           update: true
@@ -54,14 +53,50 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
       - name: Build
         run: |
-          for m in ${{ inputs.machines || 'smc777' }}; do
-            make -k -f Makefile.libretro platform=win MACHINE=$m -j$(nproc) || exit 1
+          plat=; [ "${{ matrix.platform }}" = windows-x86_64 ] && plat=platform=win
+          list="${{ inputs.machines }}"
+          [ -z "$list" ] && list=$(ls vc++2017/*.vcxproj | xargs -n1 basename | sed 's/\.vcxproj$//')
+          i=0; failed=
+          for m in $list; do
+            case " $SKIP " in *" $m "*) continue;; esac
+            if [ $((i % 8)) -eq ${{ matrix.shard }} ]; then
+              make -f Makefile.libretro MACHINE=$m $plat -j$(nproc) > log.txt 2>&1 || { failed="$failed $m"; grep -E "error|undefined" log.txt | head -10; }
+              rm -rf obj
+            fi
+            i=$((i + 1))
           done
-      - name: Check
-        run: |
-          ls -l *_libretro.dll
-          for f in *_libretro.dll; do objdump -p $f | grep "DLL Name"; done
+          ls *_libretro.* 2>/dev/null | wc -l
+          [ -z "$failed" ] || { echo "failed:$failed"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
-          name: csp_libretro-windows-x86_64
-          path: '*_libretro.dll'
+          name: csp_libretro-${{ matrix.platform }}-${{ matrix.shard }}
+          path: |
+            *_libretro.so
+            *_libretro.dll
+
+  release:
+    if: inputs.release
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - name: Zip per platform
+        run: |
+          for p in linux-x86_64 linux-aarch64 windows-x86_64; do
+            mkdir -p out/$p && cp art/csp_libretro-$p-*/* out/$p/
+            (cd out/$p && zip -q ../csp_libretro-$p.zip *)
+          done
+          ls -l out/*.zip
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete libretro-latest -R ${{ github.repository }} -y --cleanup-tag || true
+          gh release create libretro-latest -R ${{ github.repository }} --target ${{ github.sha }} \
+            --title "Common Source Code Project libretro cores (latest)" --prerelease \
+            --notes "One core per machine, built from ${{ github.sha }}. ROMs go in system/csp/<machine>/ under the names the machine's Windows build uses (for example system/csp/smc777/SMCROM.DAT). See README-libretro.md." \
+            out/*.zip
