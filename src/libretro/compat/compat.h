@@ -23,6 +23,10 @@ typedef intptr_t LONG_PTR;
 #ifdef __cplusplus
 typedef unsigned char byte;
 #endif
+/* the np21 CPU cores' calling convention */
+#ifndef __fastcall
+#define __fastcall
+#endif
 #ifndef MAX_PATH
 #define MAX_PATH 260
 #endif
