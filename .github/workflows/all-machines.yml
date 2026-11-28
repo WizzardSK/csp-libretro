@@ -1,0 +1,42 @@
+name: all machines (survey)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: machines ${{ matrix.shard }}/8
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          i=0; : > ok.txt; : > failed.txt
+          for p in vc++2017/*.vcxproj; do
+            m=$(basename $p .vcxproj)
+            if [ $((i % 8)) -eq ${{ matrix.shard }} ]; then
+              if make -f Makefile.libretro MACHINE=$m -j$(nproc) > log_$m.txt 2>&1; then
+                echo $m >> ok.txt
+              else
+                echo $m >> failed.txt
+                echo "::group::$m"; grep -E "error|undefined reference" log_$m.txt | sort -u | head -15; echo "::endgroup::"
+              fi
+              rm -rf obj
+            fi
+            i=$((i + 1))
+          done
+          echo "OK: $(cat ok.txt | tr '\n' ' ')"
+          echo "FAILED: $(cat failed.txt | tr '\n' ' ')"
+          grep -h -E "error|undefined reference" log_*.txt | sed 's/:[0-9]*:[0-9]*:/:/' | sort | uniq -c | sort -rn | head -40 > errors.txt || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: survey-${{ matrix.shard }}
+          path: |
+            ok.txt
+            failed.txt
+            errors.txt
+            *_libretro.so
