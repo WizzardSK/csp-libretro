@@ -7,8 +7,8 @@
 	[ i/o bus ]
 */
 
-#ifndef _IO_H_
-#define _IO_H_
+#ifndef _VM_IO_H_
+#define _VM_IO_H_
 
 #include "vm.h"
 #include "../emu.h"
