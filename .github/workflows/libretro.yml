@@ -119,6 +119,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: csp_libretro.info
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           pattern: csp_libretro-*
@@ -129,6 +133,11 @@ jobs:
           for p in linux-x86_64 linux-aarch64 windows-x86_64; do
             (cd art/csp_libretro-$p && zip -q ../../out/csp_libretro-$p.zip *)
           done
+          # the bare files too, as launchers fetch them (gameflix)
+          cp art/csp_libretro-linux-x86_64/csp_libretro.so out/csp_libretro_linux-x86_64.so
+          cp art/csp_libretro-linux-aarch64/csp_libretro.so out/csp_libretro_linux-aarch64.so
+          cp art/csp_libretro-windows-x86_64/csp_libretro.dll out/csp_libretro_windows-x86_64.dll
+          cp csp_libretro.info out/
           ls -l out
       - name: Release
         env:
@@ -136,6 +145,6 @@ jobs:
         run: |
           gh release delete libretro-latest -R ${{ github.repository }} -y --cleanup-tag || true
           gh release create libretro-latest -R ${{ github.repository }} --target ${{ github.sha }} \
-            --title "Common Source Code Project libretro core (latest)" --prerelease \
+            --title "Common Source Code Project libretro core (latest)" --latest \
             --notes "csp_libretro: every machine of the project in one core, built from ${{ github.sha }}. Pick the machine in the core option Machine (it applies at the next start; per-directory or per-game core options keep one per folder or game). ROMs go in system/csp/<machine>/ under the names the machine's Windows build uses (for example system/csp/smc777/SMCROM.DAT). See README.md." \
-            out/*.zip
+            out/*

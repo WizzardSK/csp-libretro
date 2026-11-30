@@ -218,10 +218,13 @@ static void update_tape_autostart()
 // on the machine's keyboard, each line followed by Return. A line "@N" makes
 // the next text wait until frame N (the first waits until frame 180). Used
 // for disks and tapes that wait at a BASIC prompt; it replaces Tape Autostart.
+// A line "!play" presses the tape's Play at that point instead of typing: a
+// machine without motor control (Family BASIC) reads the tape only while the
+// user has Play pressed, after typing LOAD.
 // ----------------------------------------------------------------------------
 
 #ifdef USE_AUTO_KEY
-struct autotype_step_t { int frame; std::string text; };
+struct autotype_step_t { int frame; std::string text; bool play; };
 static std::vector<autotype_step_t> autotype_steps;
 static size_t autotype_next;
 static int autotype_frames;
@@ -244,7 +247,11 @@ static void read_autotype(const char *content)
 			frame = atoi(line + 1);
 			continue;
 		}
-		autotype_step_t st = { frame, std::string(line) + "\r" };
+		autotype_step_t st = { frame, std::string(line) + "\r", false };
+		if(!strcmp(line, "!play")) {
+			st.text.clear();
+			st.play = true;
+		}
 		autotype_steps.push_back(st);
 	}
 	fclose(f);
@@ -257,7 +264,14 @@ static void update_autotype()
 	if(autotype_next >= autotype_steps.size()) return;
 	autotype_frames++;
 	if(autotype_frames >= autotype_steps[autotype_next].frame && !emu->is_auto_key_running()) {
-		std::string &t = autotype_steps[autotype_next++].text;
+		autotype_step_t &st = autotype_steps[autotype_next++];
+		if(st.play) {
+#ifdef USE_TAPE
+			emu->push_play(0);
+#endif
+			return;
+		}
+		std::string &t = st.text;
 		std::vector<char> buf(t.begin(), t.end());
 		emu->set_auto_key_list(&buf[0], (int)buf.size());
 		emu->start_auto_key();

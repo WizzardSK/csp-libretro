@@ -1,0 +1,32 @@
+# Software Information
+display_name = "Multi (Common Source Code Project)"
+authors = "Takeda Toshiya"
+supported_extensions = "m3u|d88|d77|1dd|td0|imd|dsk|nfd|fdi|hdm|2d|img|ima|wav|cas|cmt|mzt|mzf|tap|t77|rom|bin|ram|hex|thd|nhd|hdi|hdd|ccd|cue|b77|bbl"
+corename = "Common Source Code Project"
+categories = "Emulator"
+license = "GPLv2"
+permissions = ""
+display_version = "2026-01-01"
+
+# Hardware Information
+manufacturer = "Various"
+systemname = "Multi (Japanese computers and consoles)"
+systemid = "csp"
+
+# Libretro Features
+supports_no_game = "false"
+savestate = "true"
+savestate_features = "basic"
+cheats = "false"
+input_descriptors = "false"
+memory_descriptors = "false"
+libretro_saves = "false"
+core_options = "true"
+core_options_version = "1.0"
+load_subsystem = "false"
+hw_render = "false"
+needs_fullpath = "true"
+disk_control = "true"
+is_experimental = "true"
+
+description = "Takeda Toshiya's Common Source Code Project: 128 machines (mostly Japanese computers) in one core. Pick the machine with the core options Manufacturer and Machine; the machine's ROMs go in system/csp/<machine>/."
