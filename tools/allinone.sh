@@ -32,8 +32,8 @@ STAGE=${STAGE:-all}
 [ "$STAGE" = link ] && models=
 for m in $models; do
 	case "$skip" in *" $m "*) continue;; esac
-	make -s -f Makefile.libretro MACHINE=$m $plat objects -j$jobs
-	objs=$(make -s -f Makefile.libretro MACHINE=$m $plat print-objects)
+	make -s --no-print-directory -f Makefile.libretro MACHINE=$m $plat objects -j$jobs
+	objs=$(make -s --no-print-directory -f Makefile.libretro MACHINE=$m $plat print-objects)
 	# COMDAT groups (inline functions, templates) become plain sections: their
 	# group names are no symbols the renaming below reaches, and the final link
 	# would keep one machine's copy of a group for every machine
@@ -54,7 +54,7 @@ for m in $models; do
 		[ -s $out/$m.secs ] && $OBJCOPY @$out/$m.secs $out/$m.o
 	fi
 	# the machine's name as its Windows build shows it
-	flags=$(make -s -f Makefile.libretro MACHINE=$m $plat print-flags)
+	flags=$(make -s --no-print-directory -f Makefile.libretro MACHINE=$m $plat print-flags)
 	name=$(echo '#include "vm/vm.h"' | $CXX -E -dM -x c++ $flags - 2>/dev/null | sed -n 's/^#define DEVICE_NAME "\(.*\)"$/\1/p')
 	[ -z "$name" ] && name=$m
 	echo "CSP_MODEL($m, \"$name\")" >> $out/models.h
