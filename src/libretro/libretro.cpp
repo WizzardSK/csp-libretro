@@ -14,6 +14,7 @@
 #include <sys/stat.h>
 #include <string>
 #include <vector>
+#include <algorithm>
 
 #include "../emu.h"
 #include "../fileio.h"
@@ -220,11 +221,14 @@ static void update_tape_autostart()
 // for disks and tapes that wait at a BASIC prompt; it replaces Tape Autostart.
 // A line "!play" presses the tape's Play at that point instead of typing: a
 // machine without motor control (Family BASIC) reads the tape only while the
-// user has Play pressed, after typing LOAD.
+// user has Play pressed, after typing LOAD. A line "!wait" waits until the
+// tape has stopped (played through, or stopped by the machine) and types what
+// follows a second later at the earliest: RUN after a load whose length
+// depends on how fast the machine is emulated.
 // ----------------------------------------------------------------------------
 
 #ifdef USE_AUTO_KEY
-struct autotype_step_t { int frame; std::string text; bool play; };
+struct autotype_step_t { int frame; std::string text; bool play, wait; };
 static std::vector<autotype_step_t> autotype_steps;
 static size_t autotype_next;
 static int autotype_frames;
@@ -247,10 +251,13 @@ static void read_autotype(const char *content)
 			frame = atoi(line + 1);
 			continue;
 		}
-		autotype_step_t st = { frame, std::string(line) + "\r", false };
+		autotype_step_t st = { frame, std::string(line) + "\r", false, false };
 		if(!strcmp(line, "!play")) {
 			st.text.clear();
 			st.play = true;
+		} else if(!strcmp(line, "!wait")) {
+			st.text.clear();
+			st.wait = true;
 		}
 		autotype_steps.push_back(st);
 	}
@@ -264,7 +271,18 @@ static void update_autotype()
 	if(autotype_next >= autotype_steps.size()) return;
 	autotype_frames++;
 	if(autotype_frames >= autotype_steps[autotype_next].frame && !emu->is_auto_key_running()) {
-		autotype_step_t &st = autotype_steps[autotype_next++];
+		autotype_step_t &st = autotype_steps[autotype_next];
+		if(st.wait) {
+#ifdef USE_TAPE
+			if(emu->is_tape_playing(0)) return;
+#endif
+			autotype_next++;
+			for(size_t i = autotype_next; i < autotype_steps.size(); i++) {
+				autotype_steps[i].frame = std::max(autotype_steps[i].frame, autotype_frames + 60);
+			}
+			return;
+		}
+		autotype_next++;
 		if(st.play) {
 #ifdef USE_TAPE
 			emu->push_play(0);
