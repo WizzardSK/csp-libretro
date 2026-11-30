@@ -224,11 +224,14 @@ static void update_tape_autostart()
 // user has Play pressed, after typing LOAD. A line "!wait" waits until the
 // tape has stopped (played through, or stopped by the machine) and types what
 // follows a second later at the earliest: RUN after a load whose length
-// depends on how fast the machine is emulated.
+// depends on how fast the machine is emulated. A line "!key N" presses the
+// key of Windows virtual key code N (decimal) for a few frames: "!key 20" is
+// Caps Lock, for machines whose typing assumes it on (Multi 8).
 // ----------------------------------------------------------------------------
 
 #ifdef USE_AUTO_KEY
-struct autotype_step_t { int frame; std::string text; bool play, wait; };
+struct autotype_step_t { int frame; std::string text; bool play, wait; int key; };
+static int autotype_key, autotype_key_up;	// a key held down by !key, released at frame
 static std::vector<autotype_step_t> autotype_steps;
 static size_t autotype_next;
 static int autotype_frames;
@@ -237,6 +240,7 @@ static void read_autotype(const char *content)
 {
 	autotype_steps.clear();
 	autotype_next = 0;
+	autotype_key = 0;
 	autotype_frames = 0;
 	have_autotype = false;
 	std::string path = std::string(content) + ".autotype";
@@ -251,13 +255,16 @@ static void read_autotype(const char *content)
 			frame = atoi(line + 1);
 			continue;
 		}
-		autotype_step_t st = { frame, std::string(line) + "\r", false, false };
+		autotype_step_t st = { frame, std::string(line) + "\r", false, false, 0 };
 		if(!strcmp(line, "!play")) {
 			st.text.clear();
 			st.play = true;
 		} else if(!strcmp(line, "!wait")) {
 			st.text.clear();
 			st.wait = true;
+		} else if(!strncmp(line, "!key ", 5)) {
+			st.text.clear();
+			st.key = atoi(line + 5);
 		}
 		autotype_steps.push_back(st);
 	}
@@ -268,6 +275,13 @@ static void read_autotype(const char *content)
 
 static void update_autotype()
 {
+	if(autotype_key) {
+		if(++autotype_frames >= autotype_key_up) {
+			emu->key_up(autotype_key, false);
+			autotype_key = 0;
+		}
+		return;
+	}
 	if(autotype_next >= autotype_steps.size()) return;
 	autotype_frames++;
 	if(autotype_frames >= autotype_steps[autotype_next].frame && !emu->is_auto_key_running()) {
@@ -283,6 +297,12 @@ static void update_autotype()
 			return;
 		}
 		autotype_next++;
+		if(st.key) {
+			autotype_key = st.key;
+			autotype_key_up = autotype_frames + 10;
+			emu->key_down(autotype_key, false, false);
+			return;
+		}
 		if(st.play) {
 #ifdef USE_TAPE
 			emu->push_play(0);
