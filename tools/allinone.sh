@@ -12,6 +12,9 @@
 # each compiles with its own defines, never meet. src/libretro/allinone.cpp
 # then picks the machine (core option Machine) and forwards to it.
 set -e
+# started by a make (Makefile.allinone, the buildbot's make -C): its flags would
+# have the makes below print "Entering directory" into the lists read from them
+unset MAKEFLAGS MFLAGS MAKELEVEL
 plat=
 case "$1" in platform=*) plat=$1; shift;; esac
 skip=" pc6001mk2 pc6001mk2sr pc6601 pc6601sr "
