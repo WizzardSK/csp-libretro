@@ -1,0 +1,57 @@
+# Replays the jobs of .gitlab-ci.yml (the libretro buildbot) on GitHub's
+# runners, as the buildbot's own images are not reachable from here: the
+# Linux jobs in ubuntu:20.04 (x64 as the recipe sets it, aarch64 as the
+# template's focal image), Windows with Ubuntu's mingw-w64 in place of MXE.
+# Each runs the template's command: make -f Makefile.allinone, platform and
+# the compilers from the job.
+name: buildbot preflight
+
+on:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: linux-${{ matrix.arch }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (platform=unix)
+        run: |
+          docker run --rm -v "$PWD":/src -w /src ubuntu:20.04 sh -c '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq && apt-get install -y -qq make g++ binutils >/dev/null
+            export platform=unix NUMPROC=$(nproc)
+            make -C . -f Makefile.allinone -j$NUMPROC
+            strip --strip-unneeded csp_libretro.so
+            ls -l csp_libretro.so; objdump -T csp_libretro.so | grep -c " retro_"'
+
+  windows:
+    name: windows-x64
+    timeout-minutes: 360
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: mingw-w64 with POSIX threads (as MXE)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq g++-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+          sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix
+          sudo update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix
+      - name: Build (platform=win64)
+        env:
+          platform: win64
+          CC: x86_64-w64-mingw32-gcc
+          CXX: x86_64-w64-mingw32-g++
+          AR: x86_64-w64-mingw32-ar
+        run: |
+          NUMPROC=$(nproc) make -C . -f Makefile.allinone -j$(nproc)
+          x86_64-w64-mingw32-strip --strip-unneeded csp_libretro.dll
+          ls -l csp_libretro.dll; x86_64-w64-mingw32-objdump -p csp_libretro.dll | grep -E "DLL Name"

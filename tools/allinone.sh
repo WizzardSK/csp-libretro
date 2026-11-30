@@ -21,7 +21,9 @@ CXX=${CXX:-g++}
 LD=${LD:-ld}
 NM=${NM:-nm}
 OBJCOPY=${OBJCOPY:-objcopy}
-jobs=$(nproc 2>/dev/null || echo 4)
+# the libretro buildbot gives its share of the machine in NUMPROC
+jobs=${NUMPROC:-$(nproc 2>/dev/null || echo 4)}
+[ "$jobs" -ge 1 ] 2>/dev/null || jobs=1
 
 out=obj/allinone
 mkdir -p $out

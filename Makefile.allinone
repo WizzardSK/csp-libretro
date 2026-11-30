@@ -1,0 +1,30 @@
+# csp_libretro, every machine in one core, as the libretro buildbot builds it:
+#   make -f Makefile.allinone [platform=unix|win64]
+# tools/allinone.sh compiles each machine with Makefile.libretro, links it into
+# one object whose symbols get the machine's prefix, and links them with the
+# dispatcher. platform=win64 (or any win*) builds csp_libretro.dll with the
+# compilers in CC/CXX; ld, nm, objcopy and objdump are taken from the same
+# toolchain (MXE: x86_64-w64-mingw32.static-g++ -> x86_64-w64-mingw32.static-ld).
+
+CXX ?= g++
+
+ifneq ($(filter win%,$(platform)),)
+   ALLINONE_PLATFORM := platform=win
+   TARGET := csp_libretro.dll
+else
+   ALLINONE_PLATFORM :=
+   TARGET := csp_libretro.so
+endif
+
+CROSS := $(patsubst %g++,%,$(notdir $(CXX)))
+
+all: $(TARGET)
+
+$(TARGET):
+	LD=$(CROSS)ld NM=$(CROSS)nm OBJCOPY=$(CROSS)objcopy OBJDUMP=$(CROSS)objdump \
+	CXX="$(CXX)" tools/allinone.sh $(ALLINONE_PLATFORM)
+
+clean:
+	rm -rf obj $(TARGET)
+
+.PHONY: all clean

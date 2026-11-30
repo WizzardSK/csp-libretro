@@ -1,0 +1,66 @@
+# DESCRIPTION: GitLab CI/CD for libRetro (NOT FOR GitLab-proper)
+
+##############################################################################
+################################# BOILERPLATE ################################
+##############################################################################
+
+# Core definitions: one core with every machine of the project, built by
+# tools/allinone.sh through Makefile.allinone (each machine compiled as its own
+# core, linked into one object with its symbols prefixed, and a dispatcher).
+# That needs GNU ld -r --force-group-allocation and objcopy, so Linux and
+# Windows only. The build compiles all ~124 machines in one job.
+.core-defs:
+  variables:
+    CORENAME: csp
+    MAKEFILE: Makefile.allinone
+  timeout: 6h
+
+# Inclusion templates, required for the build to work
+include:
+  ################################## DESKTOPS ################################
+  # Windows 64-bit
+  - project: 'libretro-infrastructure/ci-templates'
+    file: '/windows-x64-mingw.yml'
+
+  # Linux 64-bit
+  - project: 'libretro-infrastructure/ci-templates'
+    file: '/linux-x64.yml'
+
+  # Linux aarch64
+  - project: 'libretro-infrastructure/ci-templates'
+    file: '/linux-aarch64.yml'
+
+# Stages for building
+stages:
+  - build-prepare
+  - build-shared
+  - build-static
+
+##############################################################################
+#################################### STAGES ##################################
+##############################################################################
+#
+################################### DESKTOPS #################################
+# Windows 64-bit
+libretro-build-windows-x64:
+  extends:
+    - .libretro-windows-x64-mingw-make-default
+    - .core-defs
+
+# Linux 64-bit: the template's xenial image has binutils 2.26, older than
+# ld's --force-group-allocation, so focal (as the aarch64 image)
+libretro-build-linux-x64:
+  extends:
+    - .libretro-linux-x64-make-default
+    - .core-defs
+  image: ubuntu:20.04
+  before_script:
+    - export NUMPROC=$(($(nproc)/5))
+    - export DEBIAN_FRONTEND=noninteractive
+    - apt-get update -qq && apt-get install -y -qq make g++ binutils >/dev/null
+
+# Linux aarch64
+libretro-build-linux-aarch64:
+  extends:
+    - .libretro-linux-aarch64-make-default
+    - .core-defs
