@@ -1,0 +1,37 @@
+# Runs the buildbot's Switch 2 job (libounce-make.yml) in its public image.
+name: switch 2
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [switch2]
+
+jobs:
+  libounce:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [quick, full]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Three machines first
+        if: matrix.part == 'quick'
+        run: echo "MACHINES=smc777 pc9801 msx2" >> $GITHUB_ENV
+      - name: Build
+        run: |
+          docker run --rm --user root -e MACHINES -e NUMPROC=4 -v "$PWD":/src -w /src reallibretroretroarch/libretro-build-libounce-devkitpro bash -c '
+            set -e
+            export OUNCE_SHARED=1
+            source $DEVKITPRO/switch2vars.sh
+            make -f Makefile.allinone platform=libounce
+            T=$DEVKITPRO/devkitA64/bin/aarch64-none-elf
+            $T-readelf -dW csp_libretro_libounce.elf
+            echo "retro_* exported:"; $T-nm -D --defined-only csp_libretro_libounce.elf | grep -c " T retro_"
+            echo "undefined:"; $T-nm -D --undefined-only csp_libretro_libounce.elf
+            head -c 64 csp_libretro_libounce.nro | od -c | head -3
+            ls -la *.nro'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: csp_libretro_libounce-${{ matrix.part }}
+          path: csp_libretro_libounce.nro

@@ -11,20 +11,30 @@ CXX ?= g++
 ifneq ($(filter win%,$(platform)),)
    ALLINONE_PLATFORM := platform=win
    TARGET := csp_libretro.dll
+else ifeq ($(platform),libounce)
+   # Switch 2: allinone.sh makes the NRO out of the ELF it links
+   ALLINONE_PLATFORM := platform=libounce
+   TARGET := csp_libretro_libounce.nro
+   override CXX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-g++
+   export CC := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-gcc
 else
    ALLINONE_PLATFORM :=
    TARGET := csp_libretro.so
 endif
 
+ifeq ($(platform),libounce)
+CROSS := $(patsubst %g++,%,$(CXX))
+else
 CROSS := $(patsubst %g++,%,$(notdir $(CXX)))
+endif
 
 all: $(TARGET)
 
 $(TARGET):
 	LD=$(CROSS)ld NM=$(CROSS)nm OBJCOPY=$(CROSS)objcopy OBJDUMP=$(CROSS)objdump \
-	CXX="$(CXX)" tools/allinone.sh $(ALLINONE_PLATFORM)
+	CXX="$(CXX)" tools/allinone.sh $(ALLINONE_PLATFORM) $(MACHINES)
 
 clean:
-	rm -rf obj $(TARGET)
+	rm -rf obj $(TARGET) $(TARGET:.nro=.elf)
 
 .PHONY: all clean

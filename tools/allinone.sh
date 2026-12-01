@@ -72,6 +72,12 @@ echo "$(wc -l < $out/models.h) machines"
 if [ "$plat" = platform=win ]; then
 	target=csp_libretro.dll
 	ldflags="-shared -static-libgcc -static-libstdc++ -Wl,--version-script=src/libretro/link.T"
+elif [ "$plat" = platform=libounce ]; then
+	target=csp_libretro_libounce.elf
+	cpu=$(sed -n 's/^SWITCH2_CPU[ 	]*:=[ 	]*//p' $DEVKITPRO/libounce/switch2_cpu.mk)
+	pic="$cpu -mtp=soft -fPIC -ftls-model=initial-exec -D__SWITCH__ -D__SWITCH2__ -D_GNU_SOURCE"
+	ldflags="$pic -shared -specs=$DEVKITPRO/libounce/switch_shared.specs -L$DEVKITPRO/portlibs/switch2/lib/shared"
+	ldflags="$ldflags -Wl,-soname,csp_libretro_libounce.nro -Wl,--version-script=src/libretro/link.T -Wl,-Bsymbolic"
 else
 	target=csp_libretro.so
 	ldflags="-shared -static-libstdc++ -Wl,--version-script=src/libretro/link.T -Wl,-Bsymbolic"
@@ -81,3 +87,7 @@ $CXX -O2 $pic -std=gnu++11 -Isrc/libretro -I$out -c src/libretro/allinone.cpp -o
 models_o=$(sed -n 's/^CSP_MODEL(\([^,]*\),.*/\1/p' $out/models.h | sed "s|^|$out/|;s|$|.o|")
 $CXX -o $target $out/allinone.o $models_o $ldflags -lm
 ls -l $target
+if [ "$plat" = platform=libounce ]; then
+	$DEVKITPRO/tools/bin/elf2nro $target ${target%.elf}.nro
+	ls -l ${target%.elf}.nro
+fi
