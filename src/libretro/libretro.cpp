@@ -244,7 +244,7 @@ static void read_autotype(const char *content)
 	autotype_frames = 0;
 	have_autotype = false;
 	std::string path = std::string(content) + ".autotype";
-	FILE *f = fopen(path.c_str(), "rb");
+	FILE *f = csp_fopen(path.c_str(), "rb");
 	if(!f) return;
 	int frame = 180;
 	char line[1024];
@@ -612,7 +612,7 @@ static bool is_floppy(const char *path)
 static void read_m3u(const char *path)
 {
 	disk_images.clear();
-	FILE *f = fopen(path, "r");
+	FILE *f = csp_fopen(path, "r");
 	if(!f) return;
 	std::string dir(path);
 	size_t sl = dir.find_last_of("/\\");
@@ -724,6 +724,8 @@ static void set_disk_control()
 // libretro API
 // ----------------------------------------------------------------------------
 
+void csp_vfs_init(retro_environment_t environ_cb);
+
 void retro_set_environment(retro_environment_t cb)
 {
 	bool no_game = true;
@@ -731,6 +733,9 @@ void retro_set_environment(retro_environment_t cb)
 	environ_cb = cb;
 	if(cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &logging)) log_cb = logging.log;
 	cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_game);
+	// content at a path only RetroArch opens (Android's saf://) is read
+	// through its VFS (vfs_file.cpp)
+	csp_vfs_init(cb);
 
 	// the machine's defaults, as initialize_config() sets them
 	initialize_config();

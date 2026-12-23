@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds csp_libretro: every machine in one core.
-#   tools/allinone.sh [platform=win] [machines...]
+#   tools/allinone.sh [platform=win|android] [machines...]
 # STAGE=objects builds only the machines' objects (obj/allinone/<m>.o and a
 # models.h line each), STAGE=link only links what obj/allinone holds; CI
 # builds the objects in shards and links them in one job.
@@ -78,6 +78,11 @@ elif [ "$plat" = platform=libounce ]; then
 	pic="$cpu -mtp=soft -fPIC -ftls-model=initial-exec -D__SWITCH__ -D__SWITCH2__ -D_GNU_SOURCE"
 	ldflags="$pic -shared -specs=$DEVKITPRO/libounce/switch_shared.specs -L$DEVKITPRO/portlibs/switch2/lib/shared"
 	ldflags="$ldflags -Wl,-soname,csp_libretro_libounce.nro -Wl,--version-script=src/libretro/link.T -Wl,-Bsymbolic"
+elif [ "$plat" = platform=android ]; then
+	# CXX, LD, NM and OBJCOPY: the NDK's clang and LLVM tools (the CI job)
+	target=csp_libretro_android.so
+	ldflags="-shared -static-libstdc++ -Wl,--version-script=src/libretro/link.T -Wl,-Bsymbolic"
+	pic=-fPIC
 else
 	target=csp_libretro.so
 	ldflags="-shared -static-libstdc++ -Wl,--version-script=src/libretro/link.T -Wl,-Bsymbolic"

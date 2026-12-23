@@ -12,7 +12,22 @@
 #include <cctype>
 #include <algorithm>
 #endif
+#include <stdio.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* fopen and access that also take a path only RetroArch opens, through its
+   VFS (Android's saf://): src/libretro/vfs_file.cpp */
+FILE *csp_fopen(const char *path, const char *mode);
 #ifndef _WIN32
+int csp_access(const char *path, int mode);
+#endif
+#ifdef __cplusplus
+}
+#endif
+#ifndef _WIN32
+#define _tfopen csp_fopen
+#define _taccess csp_access
 typedef intptr_t LONG_PTR;
 /* Visual C++ sized integer types (np21) and Windows' byte (svi3x8) */
 #ifndef __int8

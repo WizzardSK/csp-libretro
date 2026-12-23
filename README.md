@@ -6,13 +6,13 @@ It holds 128 of the project's 132 machines. PC-6001mkII, PC-6001mkIISR, PC-6601 
 
 Takeda's own documentation is in `readme.txt` (Japanese) and `history.txt`.
 
-Downloads: the [libretro-latest](https://github.com/WizzardSK/csp-libretro/releases/tag/libretro-latest) release (Linux x86_64 and aarch64, Windows x86_64).
+Downloads: the [libretro-latest](https://github.com/WizzardSK/csp-libretro/releases/tag/libretro-latest) release (Linux x86_64 and aarch64, Windows x86_64, Android arm64-v8a).
 
 ## Using the core
 
 - **Machine**: pick it in the core options, first **Manufacturer**, then **Machine** among that maker's machines; it applies at the next start. RetroArch's per-directory or per-game core options keep one machine per folder or game.
 - **ROMs** go in `system/csp/<folder>/` under the names the machine's Windows build reads them by (the table below lists every name a machine looks for; not all of them are needed).
-- **Content**: floppy (`.d88`, `.d77`, `.1dd`, `.td0`, `.imd`, `.dsk`, `.fdi`, `.2d`, `.img` ...), tape (`.wav`, `.cas`, `.cmt`, `.mzt`, `.tap`, `.t77` ...), cartridge (`.rom`, `.bin` ...), hard disk, CD and bubble images, picked by the extension as the Windows build's drag and drop does. An `.m3u` lists floppies: the first goes in drive 1, the second in drive 2 when the machine has one, and RetroArch's Disc Control swaps them in drive 1. Without content the machine starts empty. On the MZ-700, MZ-1500 and the FM-7 family a tape is started by typing the machine's load command once it is at its prompt (`L` in the MZ monitor, `RUN""` in F-BASIC, which needs Boot Mode BASIC); core option **Tape Autostart** turns that off. A text file next to the content named after it plus `.autotype` (`game.d88.autotype`) is typed instead, each line followed by Return; a line `@N` makes the next one wait until frame N (the first waits until frame 180). For disks and tapes that stop at a BASIC prompt, such as N88-BASIC's `How many files?` or `LOADM"",,R` for an FM-7 machine-code tape.
+- **Content**: floppy (`.d88`, `.d77`, `.1dd`, `.td0`, `.imd`, `.dsk`, `.fdi`, `.2d`, `.img` ...), tape (`.wav`, `.cas`, `.cmt`, `.mzt`, `.tap`, `.t77` ...), cartridge (`.rom`, `.bin` ...), hard disk, CD and bubble images, picked by the extension as the Windows build's drag and drop does. An `.m3u` lists floppies: the first goes in drive 1, the second in drive 2 when the machine has one, and RetroArch's Disc Control swaps them in drive 1. Without content the machine starts empty. On Android the content can be in a folder RetroArch opens through the storage access framework (saf://, such as an SD card): it is read and written through RetroArch's VFS, except gzipped images. On the MZ-700, MZ-1500 and the FM-7 family a tape is started by typing the machine's load command once it is at its prompt (`L` in the MZ monitor, `RUN""` in F-BASIC, which needs Boot Mode BASIC); core option **Tape Autostart** turns that off. A text file next to the content named after it plus `.autotype` (`game.d88.autotype`) is typed instead, each line followed by Return; a line `@N` makes the next one wait until frame N (the first waits until frame 180). For disks and tapes that stop at a BASIC prompt, such as N88-BASIC's `How many files?` or `LOADM"",,R` for an FM-7 machine-code tape.
 - **Input**: the keyboard as the Windows build maps it; the RetroPad is the machine's joystick (d-pad, A B X Y L R Select Start as buttons 1-8); the mouse where the machine has one.
 - **Core options**: besides the machine, the chosen machine's own menu (boot mode, CPU, device, sound and display types, DIP and option switches), taken from its Windows menu when the core is built; they apply at the next restart. Only the chosen machine's options are shown.
 - **Savestates**: the project's own state files.
@@ -36,7 +36,7 @@ Sets that were put together from MAME's ROM sets and checked by running games (n
 
 ## Building
 
-    tools/allinone.sh [platform=win] [machines...]
+    tools/allinone.sh [platform=win|android] [machines...]
 
 builds `csp_libretro` from every machine (or the ones named) of `vc++2017/`. Each machine is compiled with its own defines as for a core of its own (`make -f Makefile.libretro MACHINE=<machine>` still builds that), linked into one relocatable object, and every symbol it defines gets the machine's name in front, so the machines' classes of the same name never meet; `src/libretro/allinone.cpp` picks the machine and forwards to it. `pc6001mk2`, `pc6001mk2sr`, `pc6601` and `pc6601sr` do not build: files they need are missing from the source release.
 

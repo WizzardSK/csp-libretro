@@ -19,9 +19,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [linux-x86_64, linux-aarch64, windows-x86_64]
+        platform: [linux-x86_64, linux-aarch64, windows-x86_64, android-arm64-v8a]
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
         include:
+          - platform: android-arm64-v8a
+            runner: ubuntu-22.04
+            shell: bash
           - platform: linux-x86_64
             runner: ubuntu-22.04
             shell: bash
@@ -46,9 +49,16 @@ jobs:
             make
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-binutils
+      - if: matrix.platform == 'android-arm64-v8a'
+        name: NDK toolchain
+        run: |
+          tc=$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin
+          { echo "CC=$tc/aarch64-linux-android24-clang"; echo "CXX=$tc/aarch64-linux-android24-clang++"
+            echo "LD=$tc/ld.lld"; echo "NM=$tc/llvm-nm"; echo "OBJCOPY=$tc/llvm-objcopy"; echo "OBJDUMP=$tc/llvm-objdump"; } >> "$GITHUB_ENV"
       - name: Build
         run: |
           plat=; [ "${{ matrix.platform }}" = windows-x86_64 ] && plat=platform=win
+          [ "${{ matrix.platform }}" = android-arm64-v8a ] && plat=platform=android
           i=0; list=
           for p in vc++2017/*.vcxproj; do
             [ $((i % 8)) -eq ${{ matrix.shard }} ] && list="$list $(basename $p .vcxproj)"
@@ -80,6 +90,9 @@ jobs:
           - platform: windows-x86_64
             runner: windows-latest
             shell: msys2 {0}
+          - platform: android-arm64-v8a
+            runner: ubuntu-22.04
+            shell: bash
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -95,6 +108,12 @@ jobs:
             make
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-binutils
+      - if: matrix.platform == 'android-arm64-v8a'
+        name: NDK toolchain
+        run: |
+          tc=$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin
+          { echo "CC=$tc/aarch64-linux-android24-clang"; echo "CXX=$tc/aarch64-linux-android24-clang++"
+            echo "LD=$tc/ld.lld"; echo "NM=$tc/llvm-nm"; echo "OBJCOPY=$tc/llvm-objcopy"; echo "OBJDUMP=$tc/llvm-objdump"; } >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
           pattern: objects-${{ matrix.platform }}-*
@@ -103,6 +122,7 @@ jobs:
       - name: Link
         run: |
           plat=; [ "${{ matrix.platform }}" = windows-x86_64 ] && plat=platform=win
+          [ "${{ matrix.platform }}" = android-arm64-v8a ] && plat=platform=android
           cat obj/allinone/models-*.h > obj/allinone/models.h
           STAGE=link tools/allinone.sh $plat
       - uses: actions/upload-artifact@v4
@@ -111,6 +131,7 @@ jobs:
           path: |
             csp_libretro.so
             csp_libretro.dll
+            csp_libretro_android.so
 
   release:
     if: inputs.release
@@ -130,13 +151,14 @@ jobs:
       - name: Zip per platform
         run: |
           mkdir out
-          for p in linux-x86_64 linux-aarch64 windows-x86_64; do
+          for p in linux-x86_64 linux-aarch64 windows-x86_64 android-arm64-v8a; do
             (cd art/csp_libretro-$p && zip -q ../../out/csp_libretro-$p.zip *)
           done
           # the bare files too, as launchers fetch them (gameflix)
           cp art/csp_libretro-linux-x86_64/csp_libretro.so out/csp_libretro_linux-x86_64.so
           cp art/csp_libretro-linux-aarch64/csp_libretro.so out/csp_libretro_linux-aarch64.so
           cp art/csp_libretro-windows-x86_64/csp_libretro.dll out/csp_libretro_windows-x86_64.dll
+          cp art/csp_libretro-android-arm64-v8a/csp_libretro_android.so out/csp_libretro_android-arm64-v8a.so
           cp csp_libretro.info out/
           ls -l out
       - name: Release

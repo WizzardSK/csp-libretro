@@ -1,5 +1,5 @@
 # Common Source Code Project as libretro cores, one per machine:
-#   make -f Makefile.libretro MACHINE=smc777 [platform=unix|win|osx]
+#   make -f Makefile.libretro MACHINE=smc777 [platform=unix|win|osx|android]
 # The machine's sources and its define (_SMC777, ...) come from the
 # Visual C++ project of the same name (vc++2017/<MACHINE>.vcxproj), so every
 # machine the project builds can be built here without a list of its own.
@@ -33,6 +33,11 @@ else ifeq ($(platform),libounce)
    fpic    := $(SWITCH2_CPU) -mtp=soft -fPIC -ftls-model=initial-exec \
               -D__SWITCH__ -D__SWITCH2__ -D_GNU_SOURCE -I$(DEVKITPRO)/libounce/include
    CFLAGS  += -std=gnu11 -Wno-implicit-function-declaration
+else ifeq ($(platform),android)
+   # NDK clang from CC/CXX (the CI job); objects for tools/allinone.sh
+   TARGET  := $(TARGET_NAME)_libretro_android.so
+   fpic    := -fPIC
+   LDFLAGS += -shared -static-libstdc++ -Wl,--version-script=src/libretro/link.T -Wl,--no-undefined -Wl,-Bsymbolic
 else ifeq ($(platform),osx)
    TARGET  := $(TARGET_NAME)_libretro.dylib
    fpic    := -fPIC
@@ -62,7 +67,7 @@ PROJ_RC := $(shell tr -d '\r' < $(VCXPROJ) | sed -n 's/.*ResourceCompile Include
 OPT_KINDS := BOOT_MODE\|CPU_TYPE\|DEVICE_TYPE\|DRIVE_TYPE\|KEYBOARD_TYPE\|MOUSE_TYPE\|JOYSTICK_TYPE\|SOUND_TYPE\|MONITOR_TYPE\|PRINTER_TYPE\|SERIAL_TYPE\|DIPSWITCH\|OPTION_SWITCH
 
 # (a project may list a file the source no longer has: pc6001mk2's memory_draw.cpp)
-SOURCES := $(wildcard $(PROJ_SOURCES)) src/libretro/osd.cpp src/libretro/libretro.cpp src/libretro/debugger.cpp
+SOURCES := $(wildcard $(PROJ_SOURCES)) src/libretro/osd.cpp src/libretro/libretro.cpp src/libretro/debugger.cpp src/libretro/vfs_file.cpp
 OBJDIR  := obj/$(MACHINE)
 OBJECTS := $(addprefix $(OBJDIR)/,$(addsuffix .o,$(basename $(SOURCES))))
 
