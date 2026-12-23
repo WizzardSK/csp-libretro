@@ -53,8 +53,11 @@ jobs:
         name: NDK toolchain
         run: |
           tc=$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin
+          # tools/allinone.sh's ld -r needs --force-group-allocation, which
+          # lld lacks: GNU ld for aarch64 (the objects are plain ELF)
+          sudo apt-get install -y -qq binutils-aarch64-linux-gnu > /dev/null
           { echo "CC=$tc/aarch64-linux-android24-clang"; echo "CXX=$tc/aarch64-linux-android24-clang++"
-            echo "LD=$tc/ld.lld"; echo "NM=$tc/llvm-nm"; echo "OBJCOPY=$tc/llvm-objcopy"; echo "OBJDUMP=$tc/llvm-objdump"; } >> "$GITHUB_ENV"
+            echo "LD=aarch64-linux-gnu-ld"; echo "NM=$tc/llvm-nm"; echo "OBJCOPY=$tc/llvm-objcopy"; echo "OBJDUMP=$tc/llvm-objdump"; } >> "$GITHUB_ENV"
       - name: Build
         run: |
           plat=; [ "${{ matrix.platform }}" = windows-x86_64 ] && plat=platform=win
@@ -112,8 +115,11 @@ jobs:
         name: NDK toolchain
         run: |
           tc=$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin
+          # tools/allinone.sh's ld -r needs --force-group-allocation, which
+          # lld lacks: GNU ld for aarch64 (the objects are plain ELF)
+          sudo apt-get install -y -qq binutils-aarch64-linux-gnu > /dev/null
           { echo "CC=$tc/aarch64-linux-android24-clang"; echo "CXX=$tc/aarch64-linux-android24-clang++"
-            echo "LD=$tc/ld.lld"; echo "NM=$tc/llvm-nm"; echo "OBJCOPY=$tc/llvm-objcopy"; echo "OBJDUMP=$tc/llvm-objdump"; } >> "$GITHUB_ENV"
+            echo "LD=aarch64-linux-gnu-ld"; echo "NM=$tc/llvm-nm"; echo "OBJCOPY=$tc/llvm-objcopy"; echo "OBJDUMP=$tc/llvm-objdump"; } >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
           pattern: objects-${{ matrix.platform }}-*

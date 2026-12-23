@@ -79,7 +79,8 @@ elif [ "$plat" = platform=libounce ]; then
 	ldflags="$pic -shared -specs=$DEVKITPRO/libounce/switch_shared.specs -L$DEVKITPRO/portlibs/switch2/lib/shared"
 	ldflags="$ldflags -Wl,-soname,csp_libretro_libounce.nro -Wl,--version-script=src/libretro/link.T -Wl,-Bsymbolic"
 elif [ "$plat" = platform=android ]; then
-	# CXX, LD, NM and OBJCOPY: the NDK's clang and LLVM tools (the CI job)
+	# CXX, NM and OBJCOPY: the NDK's clang and LLVM tools, LD GNU ld for
+	# aarch64 (the CI job)
 	target=csp_libretro_android.so
 	ldflags="-shared -static-libstdc++ -Wl,--version-script=src/libretro/link.T -Wl,-Bsymbolic"
 	pic=-fPIC
